@@ -20,21 +20,24 @@ type Notification = {
 const PAGE_SIZE = 50;
 const ASSIGNMENT_ALERT_INTERVAL = 1_500;
 
-function playAssignmentChime(audio: AudioContext) {
+function playAssignmentAlert(audio: AudioContext) {
   const now = audio.currentTime;
-  [660, 880].forEach((frequency, index) => {
-    const start = now + index * 0.12;
+  [780, 780, 1040].forEach((frequency, index) => {
+    const start = now + index * 0.13;
+    const duration = index === 2 ? 0.15 : 0.09;
     const tone = audio.createOscillator();
     const volume = audio.createGain();
+    tone.type = "triangle";
     tone.frequency.value = frequency;
     volume.gain.setValueAtTime(0.001, start);
-    volume.gain.exponentialRampToValueAtTime(0.225, start + 0.02);
-    volume.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+    volume.gain.exponentialRampToValueAtTime(0.225, start + 0.008);
+    volume.gain.setValueAtTime(0.225, start + duration - 0.025);
+    volume.gain.exponentialRampToValueAtTime(0.001, start + duration);
     tone.connect(volume);
     volume.connect(audio.destination);
     tone.onended = () => { tone.disconnect(); volume.disconnect(); };
     tone.start(start);
-    tone.stop(start + 0.17);
+    tone.stop(start + duration + 0.005);
   });
 }
 
@@ -97,7 +100,7 @@ export function RealtimeNotifications() {
       if (audioRef.current !== audio || audio.state !== "running") return;
       soundRef.current = true;
       setSoundEnabled(true);
-      playAssignmentChime(audio);
+      playAssignmentAlert(audio);
     } catch {
       setError("Could not enable sound in this tab. Visual notifications still work.");
     }
@@ -144,7 +147,7 @@ export function RealtimeNotifications() {
               lastAssignmentAlert = now;
               toast.add({ title: "New lead assigned", description: "Open Notifications to review your new lead.", type: "info" });
               const audio = audioRef.current;
-              if (soundRef.current && audio?.state === "running") playAssignmentChime(audio);
+              if (soundRef.current && audio?.state === "running") playAssignmentAlert(audio);
             }
             // Bulk assignments can arrive in a burst. Keep every notification,
             // but coalesce page refreshes so the dashboard stays responsive.

@@ -41,7 +41,7 @@ screen states otherwise.
 1. An admin or manager assigns a test lead from **Leads**. Standard assignment
    actions stay the same.
 2. The receiving agent keeps a CRM tab open and signed in. Open **Notifications**
-   and click **Enable sound**. A short test chime confirms the tab can play audio.
+   and click **Enable sound**. A short three-beep test alert confirms the tab can play audio.
    Use **Mute sound** to turn it off. Enable it again after a full reload.
 3. A new assignment produces a generic popup and an unread bell entry for that
    agent. The bell entry opens the matching lead, subject to normal access rules.
@@ -324,6 +324,7 @@ check application, database and hosting logs before changing permissions.
 
 | Date | Change | Verification |
 |---|---|---|
+| 2026-12-04 | Switched new-assignment sound to a short three-beep alert. | Verified matching demo audio, no clipping, and unchanged recipient/mute handling. |
 | 2026-12-04 | Refined dashboard navigation with glass on the toolbar and notification panel, solid data surfaces, and mobile-safe panel placement. | An animation applies only without reduced-motion preference; reduced transparency and unsupported browsers get solid surfaces. No data, role, or notification delivery behavior changed. |
 | 2026-12-04 | Made the assignment chime more audible without changing its pitch, timing or notification rules. | Synthesized sample measured about 9.5 dB louder at peak, with no clipping. Browser and OS volume still apply. |
 | 2026-12-04 | Added agent assignment popup and opt-in chime. | Checked production trigger, Realtime publication and recipient policy; component tests covered recipient scope, muted sound, duplicates and bulk refresh. No database change. |
