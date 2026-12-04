@@ -33,40 +33,72 @@
     linear-gradient(145deg, #f7f9ff 0%, #f4f7ff 100%);
 }
 
-.crm-app-shell > div > header.sticky {
-  background-color: rgb(255 255 255 / 82%);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
+/* Glass belongs to the toolbar and floating panel, not scrolling lead data. */
+.crm-glass-toolbar {
+  background: #fbfcff;
+  border-color: rgb(148 163 184 / 28%);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 88%) inset, 0 3px 12px rgb(15 23 42 / 4%);
+}
+
+.crm-glass-panel {
+  background: #fcfdff;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 95%) inset, 0 14px 32px -12px rgb(15 23 42 / 24%);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .crm-glass-toolbar {
+    background: transparent;
+  }
+
+  .crm-glass-toolbar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: rgb(251 253 255 / 85%);
+    -webkit-backdrop-filter: blur(12px) saturate(135%);
+    backdrop-filter: blur(12px) saturate(135%);
+  }
+
+  .crm-glass-panel {
+    background: rgb(252 253 255 / 94%);
+    -webkit-backdrop-filter: blur(12px) saturate(135%);
+    backdrop-filter: blur(12px) saturate(135%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .crm-glass-toolbar::before { display: none; }
+  .crm-glass-toolbar, .crm-glass-panel {
+    background: Canvas;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@keyframes crm-panel-enter {
+  from { opacity: 0; transform: translateY(-5px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .crm-glass-panel {
+    transform-origin: top right;
+    animation: crm-panel-enter 150ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  }
 }
 
 .crm-app-shell > aside {
-  background-color: rgb(255 255 255 / 88%);
-  backdrop-filter: blur(16px) saturate(135%);
-  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  background: #fbfcff;
 }
 
-.crm-app-shell [data-slot="card"] {
-  border-color: #e5eaf5;
-  border-radius: 0.875rem;
-  background: linear-gradient(145deg, rgb(255 255 255 / 98%), rgb(251 253 251 / 94%));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 2px 8px rgb(15 23 42 / 3%);
-}
-
+.crm-app-shell [data-slot="card"],
 .crm-app-shell .crm-surface {
+  background: #fff;
   border-color: #e5eaf5;
   border-radius: 0.875rem;
-  background: rgb(255 255 255 / 78%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 92%), 0 8px 24px rgb(15 23 42 / 4%);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-}
-
-@supports not (backdrop-filter: blur(1px)) {
-  .crm-app-shell > div > header.sticky,
-  .crm-app-shell > aside,
-  .crm-app-shell .crm-surface {
-    background-color: #fff;
-  }
+  box-shadow: 0 2px 8px rgb(15 23 42 / 3%);
 }
 
 .crm-app-shell [data-slot="button"] {
@@ -174,13 +206,6 @@
     transform: translateX(2px);
   }
 
-  .crm-app-shell .crm-nav-link:hover {
-    transform: translateX(2px);
-  }
-
-  .crm-app-shell .crm-nav-link:hover .crm-nav-icon {
-    transform: translateX(2px) scale(1.06);
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

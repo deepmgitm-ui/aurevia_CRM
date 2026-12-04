@@ -105,9 +105,9 @@ function Navigation({ mobile = false, role, pendingDeletionReviews = 0 }: { mobi
                 href={href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "crm-nav-link flex items-center gap-3 rounded-lg border-l-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-700",
+                  "crm-nav-link flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-700",
                   isActive
-                    ? "border-blue-700 bg-blue-50 text-blue-950"
+                    ? "border-blue-100 bg-blue-50 text-blue-950 shadow-[inset_0_1px_0_#fff]"
                     : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-950",
                 )}
               >
@@ -283,7 +283,7 @@ export function DashboardShell({ children, profile, attendanceToday, initialRang
       <ActivityTracker />
       <Sidebar profile={profile} pendingDeletionReviews={pendingDeletionReviews} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
+        <header className="crm-glass-toolbar sticky top-0 z-30 border-b">
           <div className="flex min-h-[4.25rem] items-center gap-3 px-4 sm:px-6">
             <MobileNavigation profile={profile} pendingDeletionReviews={pendingDeletionReviews} />
             <div className="ml-auto flex items-center gap-2 sm:gap-3">

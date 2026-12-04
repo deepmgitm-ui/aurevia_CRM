@@ -212,14 +212,14 @@ export function RealtimeNotifications() {
   if (!viewerId) return null;
 
   return (
-    <div className="relative">
+    <div className="lg:relative">
       <button
         type="button"
         aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
         aria-expanded={isOpen}
         aria-controls="crm-notification-panel"
         title="Notifications"
-        className="relative rounded-full p-2 text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
+        className="relative rounded-full p-2 text-slate-600 transition-colors aria-expanded:bg-blue-50 aria-expanded:text-blue-800 hover:bg-blue-50 hover:text-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
         onClick={() => setIsOpen((open) => !open)}
       >
         <Bell className="size-5" aria-hidden="true" />
@@ -231,7 +231,7 @@ export function RealtimeNotifications() {
       </button>
 
       {isOpen && (
-        <section id="crm-notification-panel" aria-label="Unread notifications" className="absolute right-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-blue-900/10 bg-white shadow-xl">
+        <section id="crm-notification-panel" aria-label="Unread notifications" className="crm-glass-panel absolute inset-x-3 top-full z-50 overflow-hidden rounded-2xl border border-blue-900/10 sm:left-auto sm:w-[22rem] lg:right-0 lg:top-12">
           <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Notifications</h2>
