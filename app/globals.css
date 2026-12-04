@@ -29,51 +29,80 @@
 
 .crm-app-shell {
   background:
-    radial-gradient(ellipse at 12% 0%, rgb(37 99 235 / 5%), transparent 34rem),
-    linear-gradient(145deg, #f7f9ff 0%, #f4f7ff 100%);
+    radial-gradient(ellipse at 87% 0%, #c7ddfa 0%, transparent 32rem),
+    radial-gradient(ellipse at 8% 6%, #d3e6fb 0%, transparent 31rem),
+    linear-gradient(145deg, #f4f8fe, #f8faff 60%);
 }
 
-/* Glass belongs to the toolbar and floating panel, not scrolling lead data. */
+/* The navigation surface floats over the workspace. The lens is a sibling of
+   the controls so it doesn't trap the alerts panel inside its backdrop root. */
+.crm-glass-toolbar,
+.crm-glass-panel,
+.crm-glass-search-header,
+.crm-glass-filters {
+  --crm-glass-rim: inset 0 1px 1px rgb(255 255 255 / 96%),
+    inset 1px 0 3px rgb(255 255 255 / 64%),
+    inset 0 -1px 0 rgb(66 102 154 / 16%);
+  --crm-glass-sheen: linear-gradient(131deg, rgb(255 255 255 / 54%), transparent 42%, rgb(174 208 251 / 26%));
+}
+
 .crm-glass-toolbar {
-  background: #fbfcff;
-  border-color: rgb(148 163 184 / 28%);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 88%) inset, 0 3px 12px rgb(15 23 42 / 4%);
+  isolation: isolate;
+  border-radius: 1.5rem;
+}
+
+.crm-glass-lens {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  border: 1px solid rgb(47 93 152 / 18%);
+  background: var(--crm-glass-sheen), #edf4ff;
+  box-shadow: var(--crm-glass-rim), 0 9px 20px -9px rgb(30 69 127 / 32%);
+}
+
+.crm-glass-panel,
+.crm-glass-search-header,
+.crm-glass-filters {
+  background: var(--crm-glass-sheen), #edf4ff;
+  box-shadow: var(--crm-glass-rim);
 }
 
 .crm-glass-panel {
-  background: #fcfdff;
-  box-shadow: 0 1px 0 rgb(255 255 255 / 95%) inset, 0 14px 32px -12px rgb(15 23 42 / 24%);
+  box-shadow: var(--crm-glass-rim), 0 19px 45px -16px rgb(27 65 123 / 42%);
+}
+
+.crm-glass-control {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 95%), 0 1px 3px rgb(41 82 138 / 12%);
 }
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .crm-glass-toolbar {
-    background: transparent;
+  .crm-glass-lens,
+  .crm-glass-panel,
+  .crm-glass-filters {
+    -webkit-backdrop-filter: blur(13px) saturate(155%);
+    backdrop-filter: blur(13px) saturate(155%);
   }
 
-  .crm-glass-toolbar::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: rgb(251 253 255 / 85%);
-    -webkit-backdrop-filter: blur(12px) saturate(135%);
-    backdrop-filter: blur(12px) saturate(135%);
-  }
-
-  .crm-glass-panel {
-    background: rgb(252 253 255 / 94%);
-    -webkit-backdrop-filter: blur(12px) saturate(135%);
-    backdrop-filter: blur(12px) saturate(135%);
-  }
+  .crm-glass-lens { background: var(--crm-glass-sheen), rgb(238 246 255 / 53%); }
+  .crm-glass-panel { background: var(--crm-glass-sheen), rgb(248 252 255 / 88%); }
+  .crm-glass-filters { background: var(--crm-glass-sheen), rgb(245 250 255 / 79%); }
 }
 
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .crm-glass-toolbar::before { display: none; }
-  .crm-glass-toolbar, .crm-glass-panel {
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .crm-app-shell,
+  .crm-glass-lens,
+  .crm-glass-panel,
+  .crm-glass-search-header,
+  .crm-glass-filters {
     background: Canvas;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none;
   }
 }
 
@@ -90,7 +119,23 @@
 }
 
 .crm-app-shell > aside {
-  background: #fbfcff;
+  background: linear-gradient(160deg, #f8fbff, #edf4fe);
+}
+
+.crm-app-shell .crm-nav-link[aria-current="page"] {
+  background: linear-gradient(158deg, #fafdff, #e4efff);
+  border-color: #c3d6f2;
+  box-shadow: inset 0 1px 1px #fff, 0 3px 8px rgb(32 80 142 / 10%);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .crm-app-shell > aside { background: Canvas; }
+  .crm-app-shell .crm-nav-link[aria-current="page"] {
+    background: Canvas;
+    box-shadow: none;
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
 }
 
 .crm-app-shell [data-slot="card"],

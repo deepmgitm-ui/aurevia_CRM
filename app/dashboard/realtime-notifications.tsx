@@ -265,7 +265,7 @@ export function RealtimeNotifications() {
         aria-expanded={isOpen}
         aria-controls="crm-notification-panel"
         title="Notifications"
-        className="crm-press relative inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-slate-600 aria-expanded:bg-blue-50 aria-expanded:text-blue-800 hover:bg-blue-50 hover:text-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
+        className="crm-press crm-glass-control relative inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-blue-900/15 bg-white/70 px-2.5 text-sm font-medium text-slate-700 aria-expanded:bg-blue-50 aria-expanded:text-blue-800 hover:bg-blue-50 hover:text-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
         onClick={() => setIsOpen((open) => !open)}
       >
         <Bell className="size-5" aria-hidden="true" />
@@ -278,7 +278,7 @@ export function RealtimeNotifications() {
       </button>
 
       {isOpen && (
-        <section id="crm-notification-panel" aria-label="Unread notifications" className="crm-glass-panel absolute inset-x-3 top-full z-50 overflow-hidden rounded-2xl border border-blue-900/10 sm:left-auto sm:w-[22rem] lg:right-0 lg:top-12">
+        <section id="crm-notification-panel" aria-label="Unread notifications" className="crm-glass-panel absolute inset-x-0 top-[calc(100%+0.5rem)] z-50 overflow-hidden rounded-2xl border border-blue-900/15 sm:left-auto sm:w-[22rem] lg:right-0 lg:top-13">
           <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Notifications</h2>

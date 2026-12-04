@@ -69,7 +69,7 @@ export function GlobalSearch({ role }: { role: DashboardRole }) {
       <Button
         type="button"
         variant="ghost"
-        className="h-9 gap-2 rounded-xl border border-blue-900/10 bg-white/80 px-3 text-slate-600 shadow-sm transition-[color,background-color,border-color,box-shadow] hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800"
+        className="crm-glass-control gap-2 rounded-full border border-blue-900/15 bg-white/70 px-3 text-slate-700 transition-[color,background-color,border-color,box-shadow] hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800"
         aria-label="Search leads and CRM sections"
         onClick={() => setOpen(true)}
       >
@@ -80,7 +80,7 @@ export function GlobalSearch({ role }: { role: DashboardRole }) {
 
       <Dialog open={open} onOpenChange={(nextOpen) => nextOpen ? setOpen(true) : closeSearch()}>
         <DialogContent className="grid-rows-[auto_auto_minmax(0,1fr)_auto] h-[min(82dvh,42rem)] max-h-[min(82dvh,42rem)] gap-0 overflow-hidden p-0 sm:max-w-2xl">
-          <DialogHeader className="border-b border-blue-950/10 px-5 py-4">
+          <DialogHeader className="crm-glass-search-header border-b border-blue-950/10 px-5 py-4">
             <DialogTitle>Search Aurevia</DialogTitle>
             <DialogDescription>Find a lead or open any section in your workspace.</DialogDescription>
           </DialogHeader>

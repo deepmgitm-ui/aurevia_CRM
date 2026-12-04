@@ -52,7 +52,7 @@ export function GlobalLeadFilters({
     : LEAD_STATUS_OPTIONS;
 
   return (
-    <section aria-labelledby="global-lead-filters-title" className="rounded-2xl border border-blue-950/[0.08] bg-white p-4 shadow-sm sm:p-5">
+    <section aria-labelledby="global-lead-filters-title" className="crm-glass-filters rounded-2xl border border-blue-950/15 p-4 sm:p-5">
       <div className="mb-4">
         <h2 id="global-lead-filters-title" className="text-sm font-semibold text-slate-900">Global lead filters</h2>
         <p className="mt-1 text-xs text-slate-500">Filter the full lead list by identity, workflow stage, disposition, treatment, or disease.</p>

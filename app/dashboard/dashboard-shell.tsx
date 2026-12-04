@@ -31,6 +31,7 @@ import { RealtimeNotifications } from "./realtime-notifications";
 import { ActivityTracker } from "./activity-tracker";
 import { AssistantChat } from "./assistant-chat";
 import { GlobalSearch } from "./global-search";
+import { ToolbarGlass } from "./toolbar-glass";
 
 interface DashboardProfile {
   name: string;
@@ -177,7 +178,7 @@ function MobileNavigation({ profile, pendingDeletionReviews }: { profile: Dashbo
     <Sheet>
       <SheetTrigger
         render={
-          <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation">
+          <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full lg:hidden" aria-label="Open navigation">
             <Menu aria-hidden="true" />
           </Button>
         }
@@ -283,17 +284,19 @@ export function DashboardShell({ children, profile, attendanceToday, initialRang
       <ActivityTracker />
       <Sidebar profile={profile} pendingDeletionReviews={pendingDeletionReviews} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="crm-glass-toolbar sticky top-0 z-30 border-b">
-          <div className="flex min-h-[4.25rem] items-center gap-3 px-4 sm:px-6">
+        <header className="crm-glass-toolbar sticky top-2 z-30 mx-3 mt-2 sm:mx-6 sm:mt-3 lg:mx-8">
+          <ToolbarGlass />
+          <div className="flex min-h-[3.75rem] items-center gap-2 px-1.5 sm:px-4">
             <MobileNavigation profile={profile} pendingDeletionReviews={pendingDeletionReviews} />
-            <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <span className="hidden shrink-0 text-sm font-semibold tracking-tight text-slate-800 md:inline">Workspace</span>
+            <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
               {attendanceToday && <AttendanceChip attendance={attendanceToday} />}
               <RealtimeNotifications />
               {(profile.role === "admin" || profile.role === "manager") && <Link
                 href="/dashboard/closed-lead-reviews"
                 aria-label={`Review closed leads${pendingDeletionReviews ? `, ${pendingDeletionReviews} ready for review` : ""}`}
                 title="Review closed leads"
-                className="relative rounded-full p-2 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
+                className="relative grid size-11 shrink-0 place-items-center rounded-full text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
               >
                 <Trash2 className="size-5" aria-hidden="true" />
                 {pendingDeletionReviews > 0 && <span className="absolute right-0.5 top-0.5 size-2.5 rounded-full bg-rose-600 ring-2 ring-white" aria-hidden="true" />}
@@ -302,29 +305,29 @@ export function DashboardShell({ children, profile, attendanceToday, initialRang
               {profile.role !== "employee" && <Link
                 href="/dashboard/tasks"
                 aria-label="Tasks"
-                className="flex items-center gap-2 rounded-full border border-blue-900/10 bg-white/70 px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800 sm:flex"
+                className="crm-glass-control flex shrink-0 items-center justify-center gap-2 rounded-full border border-blue-900/10 bg-white/70 px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800 sm:flex"
               >
                 <CheckSquare className="size-4" aria-hidden="true" />
                 <span className="hidden xl:inline">Tasks</span>
               </Link>}
-              <div className="hidden text-right lg:block">
+              <div className="hidden min-w-0 max-w-40 shrink text-right xl:block">
                 <Link
                   href="/dashboard/agents?editProfile=1"
                   aria-label="Open and edit your profile"
                   className="group"
                 >
-                  <p className="text-sm font-medium text-slate-900 group-hover:text-blue-700">{profile.name}</p>
+                  <p className="truncate text-sm font-medium text-slate-900 group-hover:text-blue-700">{profile.name}</p>
                   <p className="text-xs capitalize text-slate-500">{profile.role}</p>
                 </Link>
               </div>
-              <Link href="/dashboard/agents?editProfile=1" aria-label="Open and edit your profile">
+              <Link href="/dashboard/agents?editProfile=1" aria-label="Open and edit your profile" className="hidden min-[380px]:block">
                 <Avatar>
                   {profile.photo_url && <AvatarImage src={profile.photo_url} alt="" />}
                   <AvatarFallback>{getInitials(profile.name)}</AvatarFallback>
                 </Avatar>
               </Link>
               <form action={logout}>
-                <Button type="submit" variant="ghost" size="icon" aria-label="Log out">
+                <Button type="submit" variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" aria-label="Log out">
                   <LogOut aria-hidden="true" />
                 </Button>
               </form>

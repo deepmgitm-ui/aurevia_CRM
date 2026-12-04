@@ -16,6 +16,13 @@ procedure changes. Keep the implementation and this guide in the same change.
 - Supabase is the source of truth for leads, assignments, activities, attendance,
   appointments, schedules and recovery snapshots.
 
+## Liquid Glass workspace
+
+- The shared CRM header is an inset, sticky toolbar with a highlighted rim. Scroll any long dashboard to see content move beneath it. The alert popover, Search dialog header, and global lead filters also use the material; lead rows, cards, and search results stay solid.
+- Placement follows [Apple's Materials guidance](https://developer.apple.com/design/human-interface-guidelines/materials) and the [Apple Design Materials skill](https://github.com/s1gmamale1/apple-design-skills/blob/main/skills/apple-design-materials/SKILL.md). [Liquid Glass React](https://github.com/rdev/liquid-glass-react) informed the rim treatment; the toolbar map is adapted from the [web-compatible Liquid Glass skill](https://github.com/xenitV1/liquid-glass-skill). No npm package or remote script is needed; see [license notice](docs/LIQUID-GLASS-LICENSE.txt).
+- Styles: `app/globals.css`; toolbar: `app/dashboard/dashboard-shell.tsx` and `toolbar-glass.tsx`. Chromium uses a bounded geometry-only SVG map for the toolbar rim. Safari and Firefox get blur and a bevel without edge distortion. Reduced transparency, increased contrast, and forced colors bypass filters; existing motion preference behavior is unchanged.
+- QA: open Alerts and Search with the keyboard, check the small-screen header for clipping, and scroll the Leads page. Verify solid controls with reduced transparency enabled. Assignment sound, permissions, and data behavior are unchanged.
+
 ## Operator quick map
 
 Use the sidebar labels below. The table describes entry points, not authorization
