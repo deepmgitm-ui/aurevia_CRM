@@ -9,7 +9,7 @@ type RimMap = { width: number; height: number; href: string };
 function makeRimMap(width: number, height: number, radius: number): RimMap | null {
   const canvas = document.createElement("canvas");
   canvas.width = Math.min(width, 640);
-  canvas.height = Math.min(height, 64);
+  canvas.height = Math.min(height, 160);
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
@@ -45,7 +45,10 @@ function makeRimMap(width: number, height: number, radius: number): RimMap | nul
   return { width, height, href: canvas.toDataURL("image/png") };
 }
 
-export function ToolbarGlass() {
+export function GlassBackdrop({ surface = "toolbar" }: { surface?: "toolbar" | "popover" }) {
+  // Vaso's design skill uses less displacement and more blur for a larger panel.
+  // Keep the rim treatment; don't duplicate backdrop DOM when refraction is unavailable.
+  const isPopover = surface === "popover";
   const backdrop = useRef<HTMLSpanElement>(null);
   const id = "crm-rim-" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [map, setMap] = useState<RimMap | null>(null);
@@ -90,7 +93,7 @@ export function ToolbarGlass() {
           <defs>
             <filter id={id} x="0" y="0" width={map.width} height={map.height} filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
               <feImage href={map.href} x="0" y="0" width={map.width} height={map.height} preserveAspectRatio="none" result="rimImage" />
-              <feDisplacementMap in="SourceGraphic" in2="rimImage" scale="19" xChannelSelector="R" yChannelSelector="G" />
+              <feDisplacementMap in="SourceGraphic" in2="rimImage" scale={isPopover ? 10 : 19} xChannelSelector="R" yChannelSelector="G" />
             </filter>
           </defs>
         </svg>
@@ -99,7 +102,7 @@ export function ToolbarGlass() {
         ref={backdrop}
         aria-hidden="true"
         className="crm-glass-lens"
-        style={map ? { backdropFilter: `url(#${id}) blur(7px) saturate(155%)` } : undefined}
+        style={map ? { backdropFilter: `url(#${id}) blur(${isPopover ? 12 : 7}px) saturate(155%)` } : undefined}
       />
     </>
   );

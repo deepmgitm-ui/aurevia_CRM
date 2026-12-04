@@ -6,6 +6,7 @@ import { Bell, Check, ExternalLink, Volume2, VolumeX } from "lucide-react";
 
 import { getViewer } from "@/app/actions/leads";
 import { toast } from "@/components/ui/toast";
+import { GlassBackdrop } from "./toolbar-glass";
 import { createClient } from "@/lib/supabase/client";
 
 type Notification = {
@@ -279,6 +280,7 @@ export function RealtimeNotifications() {
 
       {isOpen && (
         <section id="crm-notification-panel" aria-label="Unread notifications" className="crm-glass-panel absolute inset-x-0 top-[calc(100%+0.5rem)] z-50 overflow-hidden rounded-2xl border border-blue-900/15 sm:left-auto sm:w-[22rem] lg:right-0 lg:top-13">
+          <GlassBackdrop surface="popover" />
           <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Notifications</h2>
@@ -292,7 +294,7 @@ export function RealtimeNotifications() {
                 <h3 className="text-sm font-semibold text-slate-900">Assignment sound</h3>
                 <p className="text-xs text-slate-600">{isAgent ? "Audible alerts for your new leads in this tab." : "Preview the alert agents hear."}</p>
               </div>
-              <button type="button" disabled={volume === 0} onClick={() => void testSound()} className="crm-press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-700 disabled:opacity-50">
+              <button type="button" disabled={volume === 0} onClick={() => void testSound()} className="crm-press crm-glass-control inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-700 disabled:opacity-50">
                 <Volume2 className="size-4" aria-hidden="true" /> Test sound
               </button>
             </div>

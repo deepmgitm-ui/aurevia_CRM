@@ -31,7 +31,7 @@ import { RealtimeNotifications } from "./realtime-notifications";
 import { ActivityTracker } from "./activity-tracker";
 import { AssistantChat } from "./assistant-chat";
 import { GlobalSearch } from "./global-search";
-import { ToolbarGlass } from "./toolbar-glass";
+import { GlassBackdrop } from "./toolbar-glass";
 
 interface DashboardProfile {
   name: string;
@@ -183,8 +183,8 @@ function MobileNavigation({ profile, pendingDeletionReviews }: { profile: Dashbo
           </Button>
         }
       />
-      <SheetContent side="left" className="w-72 max-w-[85vw] p-0">
-        <SheetHeader className="border-b border-slate-200 px-6 py-5">
+      <SheetContent side="left" className="crm-glass-mobile-nav w-72 max-w-[85vw] p-0">
+        <SheetHeader className="crm-glass-detail-header border-b border-slate-200 px-6 py-5">
           <SheetTitle className="flex items-center justify-center">
             <div className="relative h-[76px] w-full max-w-[200px] overflow-hidden">
               <BrandLogo className="h-full w-full object-cover bg-transparent" sizes="200px" />
@@ -285,7 +285,7 @@ export function DashboardShell({ children, profile, attendanceToday, initialRang
       <Sidebar profile={profile} pendingDeletionReviews={pendingDeletionReviews} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="crm-glass-toolbar sticky top-2 z-30 mx-3 mt-2 sm:mx-6 sm:mt-3 lg:mx-8">
-          <ToolbarGlass />
+          <GlassBackdrop />
           <div className="flex min-h-[3.75rem] items-center gap-2 px-1.5 sm:px-4">
             <MobileNavigation profile={profile} pendingDeletionReviews={pendingDeletionReviews} />
             <span className="hidden shrink-0 text-sm font-semibold tracking-tight text-slate-800 md:inline">Workspace</span>

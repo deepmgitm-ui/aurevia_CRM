@@ -32,7 +32,20 @@ export function LeadAssignmentTabs({ team }: { team: TeamStats }) {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Lead assignment status">
+      <div
+        className="crm-glass-segmented"
+        data-segment={activeTab === "unassigned" ? "first" : "last"}
+        role="tablist"
+        aria-label="Lead assignment status"
+        onKeyDown={(event) => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const next = event.key === "Home" ? "unassigned" : event.key === "End" ? "assigned" :
+            activeTab === "assigned" ? "unassigned" : "assigned";
+          setActiveTab(next);
+          event.currentTarget.querySelector<HTMLButtonElement>(`#${next}-leads-tab`)?.focus();
+        }}
+      >
         <button
           id="unassigned-leads-tab"
           type="button"
@@ -41,9 +54,9 @@ export function LeadAssignmentTabs({ team }: { team: TeamStats }) {
           aria-controls="unassigned-leads-panel"
           onClick={() => setActiveTab("unassigned")}
           tabIndex={activeTab === "unassigned" ? 0 : -1}
-          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${
+          className={`crm-press crm-glass-segment flex min-h-11 flex-wrap items-center justify-center gap-1 rounded-full px-1.5 py-2 text-sm font-semibold transition-colors sm:gap-2 sm:px-3 ${
             activeTab === "unassigned"
-              ? "bg-white text-amber-800 shadow-sm"
+              ? "text-amber-900"
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
@@ -61,9 +74,9 @@ export function LeadAssignmentTabs({ team }: { team: TeamStats }) {
           aria-controls="assigned-leads-panel"
           onClick={() => setActiveTab("assigned")}
           tabIndex={activeTab === "assigned" ? 0 : -1}
-          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${
+          className={`crm-press crm-glass-segment flex min-h-11 flex-wrap items-center justify-center gap-1 rounded-full px-1.5 py-2 text-sm font-semibold transition-colors sm:gap-2 sm:px-3 ${
             activeTab === "assigned"
-              ? "bg-white text-blue-800 shadow-sm"
+              ? "text-blue-900"
               : "text-slate-600 hover:text-slate-900"
           }`}
         >

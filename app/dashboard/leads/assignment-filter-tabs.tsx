@@ -18,8 +18,8 @@ export function AssignmentFilterTabs({
       label: "Unassigned",
       count: team.unassigned,
       icon: UserPlus,
-      activeClass: "border-amber-300 bg-amber-50 text-amber-900",
-      inactiveClass: "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+      activeClass: "border-amber-200 text-amber-900",
+      inactiveClass: "border-transparent text-slate-700 hover:bg-white/55",
       countClass: "bg-amber-100 text-amber-900",
     },
     {
@@ -27,8 +27,8 @@ export function AssignmentFilterTabs({
       label: "Assigned",
       count: assigned,
       icon: Users,
-      activeClass: "border-blue-300 bg-blue-50 text-blue-900",
-      inactiveClass: "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+      activeClass: "border-blue-200 text-blue-900",
+      inactiveClass: "border-transparent text-slate-700 hover:bg-white/55",
       countClass: "bg-blue-100 text-blue-900",
     },
   ];
@@ -41,7 +41,7 @@ export function AssignmentFilterTabs({
           Choose which leads to show. Counts include the full pipeline.
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="crm-glass-segmented" data-segment={filters.assignmentStatus === "unassigned" ? "first" : filters.assignmentStatus === "assigned" ? "last" : undefined}>
         {tabs.map(({ key, label, count, icon: Icon, activeClass, inactiveClass, countClass }) => {
           const active = filters.assignmentStatus === key;
           return (
@@ -49,7 +49,7 @@ export function AssignmentFilterTabs({
               key={key}
               href={leadsHref({ ...filters, assigned: "", assignmentStatus: key })}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors ${
+              className={`crm-press crm-glass-segment flex min-h-11 flex-wrap items-center justify-center gap-1 rounded-full border px-1.5 py-2 text-sm font-semibold transition-colors sm:gap-2 sm:px-3 ${
                 active ? activeClass : inactiveClass
               }`}
             >

@@ -39,11 +39,14 @@
 .crm-glass-toolbar,
 .crm-glass-panel,
 .crm-glass-search-header,
-.crm-glass-filters {
+.crm-glass-filters,
+.crm-glass-detail-header,
+.crm-glass-segmented {
   --crm-glass-rim: inset 0 1px 1px rgb(255 255 255 / 96%),
     inset 1px 0 3px rgb(255 255 255 / 64%),
     inset 0 -1px 0 rgb(66 102 154 / 16%);
-  --crm-glass-sheen: linear-gradient(131deg, rgb(255 255 255 / 54%), transparent 42%, rgb(174 208 251 / 26%));
+  --crm-glass-sheen: radial-gradient(ellipse at 16% -50%, rgb(255 255 255 / 89%), transparent 68%),
+    linear-gradient(139deg, rgb(255 255 255 / 44%), transparent 44%, rgb(171 206 248 / 31%));
 }
 
 .crm-glass-toolbar {
@@ -62,15 +65,74 @@
   box-shadow: var(--crm-glass-rim), 0 9px 20px -9px rgb(30 69 127 / 32%);
 }
 
-.crm-glass-panel,
 .crm-glass-search-header,
-.crm-glass-filters {
+.crm-glass-filters,
+.crm-glass-detail-header {
   background: var(--crm-glass-sheen), #edf4ff;
   box-shadow: var(--crm-glass-rim);
 }
 
 .crm-glass-panel {
-  box-shadow: var(--crm-glass-rim), 0 19px 45px -16px rgb(27 65 123 / 42%);
+  isolation: isolate;
+  box-shadow: 0 19px 45px -16px rgb(27 65 123 / 42%);
+}
+
+.crm-glass-panel .crm-glass-lens {
+  border: 0;
+  box-shadow: var(--crm-glass-rim);
+}
+
+.crm-glass-mobile-nav {
+  background: linear-gradient(155deg, #f9fcff 0%, #eef5ff 68%, #f7fbff);
+}
+
+.crm-glass-lead-sheet [data-slot="sheet-close"] {
+  border-radius: 999px;
+  background: #f5f9ff;
+  box-shadow: inset 0 1px 1px #fff, 0 1px 3px rgb(35 69 125 / 15%);
+}
+
+.crm-glass-segmented {
+  --segment-inset: 4px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: var(--segment-inset);
+  border: 1px solid #c4d6ee;
+  border-radius: 1.5rem;
+  background: var(--crm-glass-sheen), #dbe8f9;
+  box-shadow: inset 0 1px 4px rgb(45 81 135 / 15%);
+}
+
+.crm-glass-segmented::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset-block: var(--segment-inset);
+  inset-inline-start: var(--segment-inset);
+  width: calc(50% - var(--segment-inset));
+  border-radius: 999px;
+  opacity: 0;
+  background: linear-gradient(151deg, #fff, #eff7ff 64%, #e1edfc);
+  box-shadow: var(--crm-glass-rim), 0 2px 7px rgb(29 66 118 / 20%);
+}
+
+.crm-glass-segmented[data-segment]::before { opacity: 1; }
+.crm-glass-segmented[data-segment="last"]::before { translate: 100% 0; }
+.crm-glass-segmented:dir(rtl)[data-segment="last"]::before { translate: -100% 0; }
+
+.crm-glass-segment:focus-visible {
+  z-index: 1;
+  outline: 2px solid #1d4ed8;
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .crm-glass-segmented::before {
+    transition: translate 220ms cubic-bezier(0.2, 0.8, 0.25, 1), opacity 120ms ease-out;
+  }
 }
 
 .crm-glass-control {
@@ -82,14 +144,13 @@
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .crm-glass-lens,
-  .crm-glass-panel,
   .crm-glass-filters {
     -webkit-backdrop-filter: blur(13px) saturate(155%);
     backdrop-filter: blur(13px) saturate(155%);
   }
 
   .crm-glass-lens { background: var(--crm-glass-sheen), rgb(238 246 255 / 53%); }
-  .crm-glass-panel { background: var(--crm-glass-sheen), rgb(248 252 255 / 88%); }
+  .crm-glass-panel .crm-glass-lens { background: var(--crm-glass-sheen), rgb(248 252 255 / 83%); }
   .crm-glass-filters { background: var(--crm-glass-sheen), rgb(245 250 255 / 79%); }
 }
 
@@ -98,23 +159,37 @@
   .crm-glass-lens,
   .crm-glass-panel,
   .crm-glass-search-header,
+  .crm-glass-detail-header,
+  .crm-glass-mobile-nav,
+  .crm-glass-segmented,
   .crm-glass-filters {
     background: Canvas;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
     box-shadow: none;
   }
+
+  .crm-glass-panel .crm-glass-lens { background: Canvas; box-shadow: none; }
+  .crm-glass-segmented::before { display: none; }
+  .crm-glass-segment:is([aria-selected="true"], [aria-current="page"]) {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+  .crm-glass-segment:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
 }
 
 @keyframes crm-panel-enter {
-  from { opacity: 0; transform: translateY(-5px) scale(0.985); }
-  to { opacity: 1; transform: none; }
+  from { transform: translateY(-4px) scale(0.98); }
+  to { transform: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .crm-glass-panel {
     transform-origin: top right;
-    animation: crm-panel-enter 150ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+    animation: crm-panel-enter 175ms cubic-bezier(0.2, 0.75, 0.25, 1);
   }
 }
 
