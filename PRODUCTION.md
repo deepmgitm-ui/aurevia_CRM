@@ -16,6 +16,50 @@ procedure changes. Keep the implementation and this guide in the same change.
 - Supabase is the source of truth for leads, assignments, activities, attendance,
   appointments, schedules and recovery snapshots.
 
+## Operator quick map
+
+Use the sidebar labels below. The table describes entry points, not authorization
+to view or export any record. Date-based daily work uses Asia/Kolkata unless a
+screen states otherwise.
+
+| What to do | Where to go |
+|---|---|
+| See pipeline totals and team workload | Dashboard (`/dashboard`); tap a metric to open its matching leads |
+| Search, add or import leads; inspect a lead | Leads (`/dashboard/leads`); use filters, the lead drawer and authorized upload actions |
+| Assign or transfer leads | Leads → select rows or open the lead; admin/manager assignment controls |
+| Check who assigned or transferred leads | Assignment History (`/dashboard/assignment-history`) |
+| See new assignment alerts | Header → Notifications bell; agent can opt into sound for the open tab |
+| Look at status stages by group | Pipeline Board (`/dashboard/board`; admin/manager) |
+| Work a due follow-up | Follow-ups (`/dashboard/tasks`) or Follow-up Calendar (`/dashboard/follow-up-calendar`) |
+| See or update an appointment | Upcoming Appointments (`/dashboard/calendar`), or Consultations / Surgeries for team views |
+| Check performance and reports | Agents Performance / My Profile, Daily Team Report / My Daily Summary, or Reports |
+| Manage imports, duplicates, closed leads and automation | Settings (`/dashboard/settings`) and Closed Leads Review (`/dashboard/closed-lead-reviews`), subject to role |
+| Manage staff accounts and permissions | Settings → staff controls; account creation, deletion, role changes and password resets for other users are admin-only |
+
+### New lead assignment notification
+
+1. An admin or manager assigns a test lead from **Leads**. Standard assignment
+   actions stay the same.
+2. The receiving agent keeps a CRM tab open and signed in. Open **Notifications**
+   and click **Enable sound**. A short test chime confirms the tab can play audio.
+   Use **Mute sound** to turn it off. Enable it again after a full reload.
+3. A new assignment produces a generic popup and an unread bell entry for that
+   agent. The bell entry opens the matching lead, subject to normal access rules.
+   No patient name appears in the popup. Existing administrator/manager history
+   notifications remain available but do not play the new assignment chime.
+4. Bulk bursts may play only one chime per short interval; all unread rows still
+   persist. This is an in-app notification, not an OS, phone, email or WhatsApp
+   push. Closing the CRM tab stops live sound; unread entries are available
+   after sign-in.
+
+If the bell works but not audio, confirm the sound control is enabled, the
+browser tab and OS are not muted, and the test chime plays. If the bell is empty,
+check the owner and Assignment History, then confirm the Supabase
+`crm_notify_lead_changes` trigger, `crm_notifications` Realtime publication and
+recipient-only policy. Never relax the policy as a notification workaround.
+For production smoke testing use authorized test accounts and a synthetic
+lead; do not assign a real patient's lead as a test.
+
 ## Core behavior contracts
 
 ### Leads and roles
@@ -187,12 +231,29 @@ procedure changes. Keep the implementation and this guide in the same change.
 | Team activity and session signals | app/dashboard/team-activity-panel.tsx, app/dashboard/activity-tracker.tsx, Supabase migrations |
 | Settings, capacity usage and automation | app/dashboard/settings/, app/actions/automation.ts, lib/capacity-estimate.ts |
 | Meta Lead Ads webhook | app/api/meta-webhook/, lib/meta-lead.ts, docs/META-LEADS.md |
+| Lead assignment popup, bell and chime | app/dashboard/realtime-notifications.tsx, crm_notifications, crm_notify_lead_changes |
 | Detailed database rollout, capacity and operations | docs/CRM-OPERATIONS.md |
 
 The table is a navigation aid, not permission to bypass the server action or RLS
 that protects the feature.
 
 ## Production configuration
+
+### Production targets and rollback
+
+| Service | Entry point | Source of truth |
+|---|---|---|
+| Render `aurevia-crm` | [CRM on Render](https://aurevia-crm.onrender.com) | Auto-deploys GitHub `main`; check the commit and **Live** status in Render |
+| Vercel `aureviacrm` | [CRM on Vercel](https://aureviacrm.vercel.app) | GitHub `main` production deployment; check same commit and **Ready** status |
+| Supabase | Connected Aurevia project in Supabase Dashboard | Auth, database, row policies, Realtime and migration history |
+| GitHub | [Aurevia CRM repository](https://github.com/deepmgitm-ui/aurevia_CRM) | App source, this guide, [feature roadmap](docs/ZOHO-FEATURE-ROADMAP.md), migrations |
+
+Two web deployments do not imply two databases or automatic failover. Do not
+change hosts, domains, webhook targets or keys as part of a routine UI deploy.
+If a release fails, keep the last healthy deployment serving, inspect build and
+runtime logs for that commit, and use an approved host rollback or revert. An app
+rollback does not undo an already-applied Supabase migration. Review and test a
+separate database recovery plan when SQL is involved.
 
 Set environment variables in the hosting dashboard. Do not commit .env.local,
 tokens, patient exports, database credentials or service-role keys.
@@ -263,6 +324,7 @@ check application, database and hosting logs before changing permissions.
 
 | Date | Change | Verification |
 |---|---|---|
+| 2026-12-04 | Added agent assignment popup and opt-in chime. | Checked production trigger, Realtime publication and recipient policy; component tests covered recipient scope, muted sound, duplicates and bulk refresh. No database change. |
 | 2026-11-14 | Managers now have the same CRM permissions as admins for leads and assignments, calendar, reviews, reports, attendance, automation, campaign routing and CRM settings. Account creation/deletion, staff role changes and password resets remain admin-only, enforced in server actions and the profile trigger. | Live migration `20261114150602_manager_crm_permissions.sql` is applied; role guards and manager-enabled RLS policies were confirmed in the live database. Commit `cfd416d` is live on Render and READY on Vercel production; `/login` returned HTTP 200 on both hosts and no Render error/fatal logs were found. Authenticated role-action click-through was not checked. |
 | 2026-11-14 | Added an admin header shortcut to Closed Leads Review with a pending dot. Undated current OPD Booked leads now appear in a separate date-needed section with their status-change date and actor; monthly totals/drill-downs include them and ignore Dropped/Lost leads. | Supabase migration `20261114134759_undated_opd_booking_visibility.sql` applied. App commit `1ff86cc` reached Render live; the calendar route redirected to login with HTTP 200 and the new instance logged Ready. Authenticated visual interaction was not checked. |
 | 2026-11-14 | Undated current IPD Booked leads (plus legacy Surgery Scheduled) now follow the same date-needed calendar and monthly-count behavior as OPD; Dropped/Lost leads stay excluded. | Supabase migration `20261114140251_undated_ipd_booking_visibility.sql` applied. Commit `ea4e548` reached Render live and Vercel READY production. The calendar route returned HTTP 200 after redirecting to login on both; no post-deploy error/fatal logs were found. Authenticated visual interaction was not checked. |
