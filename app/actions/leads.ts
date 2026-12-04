@@ -992,6 +992,13 @@ export interface EmployeeLeadSummary {
   previousMonthAppointmentPeriod: { from: string; to: string };
 }
 
+// Both dashboard summaries can ask for the same appointment rollup. React
+// cache shares it only within this server render; the session and RLS stay in force.
+const getMonthlyAppointmentSummary = cache(async (assignedTo: string | null) => {
+  const supabase = await createClient();
+  return await supabase.rpc("crm_monthly_appointment_summary", { p_assigned_to: assignedTo });
+});
+
 /** Pipeline counts scoped to the signed-in employee or a manager-selected agent. */
 export async function getLeadPipelineSummary(assignedTo = ""): Promise<ActionResult<EmployeeLeadSummary>> {
   try {
@@ -1007,9 +1014,7 @@ export async function getLeadPipelineSummary(assignedTo = ""): Promise<ActionRes
     const summaryQuery = supabase.rpc("crm_lead_bucket_summary", {
       p_assigned_to: assignedScope || null,
     });
-    const monthlyAppointmentsQuery = supabase.rpc("crm_monthly_appointment_summary", {
-      p_assigned_to: assignedScope || null,
-    });
+    const monthlyAppointmentsQuery = getMonthlyAppointmentSummary(assignedScope || null);
     let dnpQuery = supabase.from("leads").select("id", { count: "exact", head: true })
       .in("status", ["DNP", "DNP2", "DNP 2", "DNP3", "DNP 3"]);
     if (assignedScope) dnpQuery = dnpQuery.ilike("assigned_to", escapeLikePattern(assignedScope));
@@ -1580,7 +1585,7 @@ export async function getTeamStats(): Promise<ActionResult<TeamStats>> {
       { data: monthlyData, error: monthlyError },
     ] = await Promise.all([
       supabase.rpc("crm_team_bucket_groups"),
-      supabase.rpc("crm_monthly_appointment_summary", { p_assigned_to: null }),
+      getMonthlyAppointmentSummary(null),
     ]);
     if (bucketError) return { success: false, error: bucketError.message };
     if (monthlyError) return { success: false, error: "Monthly team appointment counts could not be loaded." };
