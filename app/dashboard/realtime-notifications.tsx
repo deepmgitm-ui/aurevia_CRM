@@ -28,7 +28,7 @@ function playAssignmentChime(audio: AudioContext) {
     const volume = audio.createGain();
     tone.frequency.value = frequency;
     volume.gain.setValueAtTime(0.001, start);
-    volume.gain.exponentialRampToValueAtTime(0.075, start + 0.02);
+    volume.gain.exponentialRampToValueAtTime(0.225, start + 0.02);
     volume.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
     tone.connect(volume);
     volume.connect(audio.destination);
