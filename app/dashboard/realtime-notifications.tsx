@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, Check, ExternalLink } from "lucide-react";
+import { Bell, Check, ExternalLink, Volume2, VolumeX } from "lucide-react";
 
 import { getViewer } from "@/app/actions/leads";
+import { toast } from "@/components/ui/toast";
 import { createClient } from "@/lib/supabase/client";
 
 type Notification = {
@@ -17,10 +18,33 @@ type Notification = {
 };
 
 const PAGE_SIZE = 50;
+const ASSIGNMENT_ALERT_INTERVAL = 1_500;
+
+function playAssignmentChime(audio: AudioContext) {
+  const now = audio.currentTime;
+  [660, 880].forEach((frequency, index) => {
+    const start = now + index * 0.12;
+    const tone = audio.createOscillator();
+    const volume = audio.createGain();
+    tone.frequency.value = frequency;
+    volume.gain.setValueAtTime(0.001, start);
+    volume.gain.exponentialRampToValueAtTime(0.075, start + 0.02);
+    volume.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+    tone.connect(volume);
+    volume.connect(audio.destination);
+    tone.onended = () => { tone.disconnect(); volume.disconnect(); };
+    tone.start(start);
+    tone.stop(start + 0.17);
+  });
+}
 
 export function RealtimeNotifications() {
   const router = useRouter();
   const [viewerId, setViewerId] = useState<string | null>(null);
+  const [isAgent, setIsAgent] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const audioRef = useRef<AudioContext | null>(null);
+  const soundRef = useRef(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
@@ -54,11 +78,39 @@ export function RealtimeNotifications() {
     setUnreadCount(count ?? 0);
   }, []);
 
+  useEffect(() => () => {
+    const audio = audioRef.current;
+    audioRef.current = null;
+    if (audio && audio.state !== "closed") void audio.close().catch(() => {});
+  }, []);
+
+  async function toggleSound() {
+    if (soundRef.current) {
+      soundRef.current = false;
+      setSoundEnabled(false);
+      return;
+    }
+    try {
+      // Browsers require a user click before this tab can play alert audio.
+      const audio = audioRef.current ?? (audioRef.current = new AudioContext());
+      await audio.resume();
+      if (audioRef.current !== audio || audio.state !== "running") return;
+      soundRef.current = true;
+      setSoundEnabled(true);
+      playAssignmentChime(audio);
+    } catch {
+      setError("Could not enable sound in this tab. Visual notifications still work.");
+    }
+  }
+
   useEffect(() => {
     let cancelled = false;
     let supabase: ReturnType<typeof createClient> | null = null;
     let channel: ReturnType<ReturnType<typeof createClient>["channel"]> | null = null;
     let userId: string | null = null;
+    let lastAssignmentAlert = -Infinity;
+    let refreshTimer: number | undefined;
+    const delivered = new Set<string>();
 
     async function start() {
       const result = await getViewer();
@@ -66,6 +118,7 @@ export function RealtimeNotifications() {
       if (cancelled || !viewer) return;
       userId = viewer.id;
       setViewerId(viewer.id);
+      setIsAgent(viewer.role === "employee");
       supabase = createClient();
       channel = supabase
         .channel(`crm-notifications-${viewer.id}`)
@@ -73,15 +126,34 @@ export function RealtimeNotifications() {
           "postgres_changes",
           { event: "INSERT", schema: "public", table: "crm_notifications", filter: `recipient_id=eq.${viewer.id}` },
           (payload) => {
-            const row = payload.new as Notification;
-            if (!row?.id) return;
+            const row = payload.new as Notification & { recipient_id: string };
+            if (cancelled || !row?.id || row.recipient_id !== viewer.id || delivered.has(row.id)) return;
+            delivered.add(row.id);
+            if (delivered.size > PAGE_SIZE * 4) {
+              const oldest = delivered.values().next().value;
+              if (oldest !== undefined) delivered.delete(oldest);
+            }
             setNotifications((current) => current.some((item) => item.id === row.id)
               ? current
               : [row, ...current].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, PAGE_SIZE));
             setUnreadCount((count) => count + 1);
-            if (row.lead_id) {
-              window.dispatchEvent(new Event("crm:leads-changed"));
-              router.refresh();
+            const now = performance.now();
+            if (viewer.role === "employee" && row.title === "New lead assigned" &&
+                (row.event_type === "lead_assignment" || row.event_type === "lead_created") &&
+                now - lastAssignmentAlert >= ASSIGNMENT_ALERT_INTERVAL) {
+              lastAssignmentAlert = now;
+              toast.add({ title: "New lead assigned", description: "Open Notifications to review your new lead.", type: "info" });
+              const audio = audioRef.current;
+              if (soundRef.current && audio?.state === "running") playAssignmentChime(audio);
+            }
+            // Bulk assignments can arrive in a burst. Keep every notification,
+            // but coalesce page refreshes so the dashboard stays responsive.
+            if (row.lead_id && refreshTimer === undefined) {
+              refreshTimer = window.setTimeout(() => {
+                refreshTimer = undefined;
+                window.dispatchEvent(new Event("crm:leads-changed"));
+                router.refresh();
+              }, 300);
             }
           },
         )
@@ -97,6 +169,7 @@ export function RealtimeNotifications() {
     return () => {
       cancelled = true;
       document.removeEventListener("visibilitychange", onVisible);
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
       if (supabase && channel) void supabase.removeChannel(channel);
     };
   }, [loadNotifications, router]);
@@ -166,6 +239,15 @@ export function RealtimeNotifications() {
             </div>
             {unreadCount > 0 && <button type="button" disabled={busyId !== null} onClick={() => void markAllRead()} className="min-h-9 rounded-md px-2 text-xs font-semibold text-blue-800 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-50">Mark all read</button>}
           </div>
+          {isAgent && (
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2">
+              <span className="text-xs text-slate-600">New assignment sound for this tab</span>
+              <button type="button" aria-pressed={soundEnabled} onClick={() => void toggleSound()} className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-semibold text-blue-800 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
+                {soundEnabled ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
+                {soundEnabled ? "Mute sound" : "Enable sound"}
+              </button>
+            </div>
+          )}
           {error && <p role="alert" className="border-b border-rose-100 bg-rose-50 px-4 py-2 text-xs text-rose-800">{error}</p>}
           <div className="max-h-[min(24rem,65vh)] overflow-y-auto" aria-live="polite">
             {notifications.length === 0 ? (
