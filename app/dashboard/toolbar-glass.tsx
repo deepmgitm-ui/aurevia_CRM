@@ -4,38 +4,65 @@ import { useEffect, useId, useRef, useState } from "react";
 
 type RimMap = { width: number; height: number; href: string };
 
-// Based on the rounded-rim displacement approach in xenitV1/liquid-glass-skill
-// (MIT). Generate a map of geometry only, never a screenshot or a DOM copy.
-function makeRimMap(width: number, height: number, radius: number): RimMap | null {
+// An independent rounded-rectangle lens inspired by Efaz's wide Reach and
+// softened interior. This map contains only geometry, never backdrop pixels.
+function makeLensMap(width: number, height: number, radius: number, reachRatio: number): RimMap | null {
   const canvas = document.createElement("canvas");
-  canvas.width = Math.min(width, 640);
-  canvas.height = Math.min(height, 160);
+  canvas.width = Math.min(width, 512);
+  canvas.height = Math.min(height, 128);
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
   const { width: w, height: h } = canvas;
-  const pixels = ctx.createImageData(w, h);
+  const stepX = width / w;
+  const stepY = height / h;
   const halfWidth = width / 2;
   const halfHeight = height / 2;
   const corner = Math.min(radius, halfWidth, halfHeight);
+  const reach = Math.min(width, height) * reachRatio;
+  const soften = Math.min(9, reach * 0.2);
+  const dome = new Float32Array(w * h);
+
+  function inside(x: number, y: number) {
+    const xEdge = Math.abs(x) - halfWidth + corner;
+    const yEdge = Math.abs(y) - halfHeight + corner;
+    return corner - Math.hypot(Math.max(xEdge, 0), Math.max(yEdge, 0)) -
+      Math.min(Math.max(xEdge, yEdge), 0);
+  }
 
   for (let row = 0; row < h; row++) {
-    const y = ((row + 0.5) / h - 0.5) * height;
+    const y = (row + 0.5) * stepY - halfHeight;
     for (let col = 0; col < w; col++) {
-      const x = ((col + 0.5) / w - 0.5) * width;
-      const qx = Math.abs(x) - halfWidth + corner;
-      const qy = Math.abs(y) - halfHeight + corner;
-      const ox = Math.max(qx, 0);
-      const oy = Math.max(qy, 0);
-      const out = Math.sqrt(ox * ox + oy * oy);
-      const depth = corner - out - Math.min(Math.max(qx, qy), 0);
-      const rim = depth < 0 ? 0 : Math.max(0, 1 - depth / 13);
-      const strength = Math.round(118 * rim * rim);
-      const nx = out ? ox / out : Number(qx > qy);
-      const ny = out ? oy / out : Number(qx <= qy);
+      const x = (col + 0.5) * stepX - halfWidth;
+      const d = inside(x, y);
+      if (d <= 0) continue;
+      // Blend nearby distances only on the interior so the outline stays sharp.
+      const t = Math.min(1, d / (reach * 0.35));
+      const rounded = (4 * d + inside(x - soften, y) + inside(x + soften, y) +
+        inside(x, y - soften) + inside(x, y + soften)) / 8;
+      const f = t * t * (3 - 2 * t);
+      const p = Math.min(1, (d + (rounded - d) * f) / reach);
+      dome[row * w + col] = Math.sqrt(p * (2 - p));
+    }
+  }
+
+  const pixels = ctx.createImageData(w, h);
+  for (let row = 0; row < h; row++) {
+    const top = Math.max(0, row - 1);
+    const bottom = Math.min(h - 1, row + 1);
+    for (let col = 0; col < w; col++) {
+      const left = Math.max(0, col - 1);
+      const right = Math.min(w - 1, col + 1);
+      const dx = (dome[row * w + right] - dome[row * w + left]) / ((right - left) * stepX);
+      const dy = (dome[bottom * w + col] - dome[top * w + col]) / ((bottom - top) * stepY);
+      // The surface's slope is the direction of the displacement. Normalize
+      // it to bound the maximum offset even where the surface is steepest.
+      const gx = dx * reach * 0.9;
+      const gy = dy * reach * 0.9;
+      const normal = 120 / Math.hypot(1, gx, gy);
       const i = 4 * (row * w + col);
-      pixels.data[i] = 128 - Math.round(Math.sign(x) * nx * strength);
-      pixels.data[i + 1] = 128 - Math.round(Math.sign(y) * ny * strength);
+      pixels.data[i] = Math.round(127.5 + gx * normal);
+      pixels.data[i + 1] = Math.round(127.5 + gy * normal);
       pixels.data[i + 2] = 128;
       pixels.data[i + 3] = 255;
     }
@@ -46,8 +73,7 @@ function makeRimMap(width: number, height: number, radius: number): RimMap | nul
 }
 
 export function GlassBackdrop({ surface = "toolbar" }: { surface?: "toolbar" | "popover" }) {
-  // Vaso's design skill uses less displacement and more blur for a larger panel.
-  // Keep the rim treatment; don't duplicate backdrop DOM when refraction is unavailable.
+  // Keep more tint on the popover than the toolbar so notification text stays legible.
   const isPopover = surface === "popover";
   const backdrop = useRef<HTMLSpanElement>(null);
   const id = "crm-rim-" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -75,7 +101,7 @@ export function GlassBackdrop({ surface = "toolbar" }: { surface?: "toolbar" | "
       const key = `${width}/${height}/${radius}`;
       if (width < 40 || height < 32 || key === last) return;
       last = key;
-      setMap(makeRimMap(width, height, radius));
+      setMap(makeLensMap(width, height, radius, isPopover ? 0.52 : 0.68));
     };
     const observer = new ResizeObserver(sync);
     observer.observe(surface);
@@ -84,7 +110,7 @@ export function GlassBackdrop({ surface = "toolbar" }: { surface?: "toolbar" | "
       observer.disconnect();
       solid.removeEventListener("change", sync);
     };
-  }, []);
+  }, [isPopover]);
 
   return (
     <>
@@ -93,7 +119,7 @@ export function GlassBackdrop({ surface = "toolbar" }: { surface?: "toolbar" | "
           <defs>
             <filter id={id} x="0" y="0" width={map.width} height={map.height} filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
               <feImage href={map.href} x="0" y="0" width={map.width} height={map.height} preserveAspectRatio="none" result="rimImage" />
-              <feDisplacementMap in="SourceGraphic" in2="rimImage" scale={isPopover ? 10 : 19} xChannelSelector="R" yChannelSelector="G" />
+              <feDisplacementMap in="SourceGraphic" in2="rimImage" scale={isPopover ? 29 : 40} xChannelSelector="R" yChannelSelector="G" />
             </filter>
           </defs>
         </svg>
@@ -102,7 +128,8 @@ export function GlassBackdrop({ surface = "toolbar" }: { surface?: "toolbar" | "
         ref={backdrop}
         aria-hidden="true"
         className="crm-glass-lens"
-        style={map ? { backdropFilter: `url(#${id}) blur(${isPopover ? 12 : 7}px) saturate(155%)` } : undefined}
+        data-refraction={map ? "ready" : undefined}
+        style={map ? { backdropFilter: `url(#${id}) blur(${isPopover ? 2.8 : 1.5}px) saturate(138%)` } : undefined}
       />
     </>
   );

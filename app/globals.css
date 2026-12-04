@@ -152,6 +152,16 @@
   .crm-glass-lens { background: var(--crm-glass-sheen), rgb(238 246 255 / 53%); }
   .crm-glass-panel .crm-glass-lens { background: var(--crm-glass-sheen), rgb(248 252 255 / 83%); }
   .crm-glass-filters { background: var(--crm-glass-sheen), rgb(245 250 255 / 79%); }
+
+  .crm-glass-lens[data-refraction="ready"] {
+    background: linear-gradient(150deg, rgb(255 255 255 / 18%), transparent 46%, rgb(172 207 251 / 18%)),
+      rgb(243 249 255 / 47%);
+  }
+
+  .crm-glass-panel .crm-glass-lens[data-refraction="ready"] {
+    background: linear-gradient(150deg, rgb(255 255 255 / 27%), transparent 65%),
+      rgb(248 252 255 / 72%);
+  }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
@@ -169,7 +179,9 @@
     box-shadow: none;
   }
 
-  .crm-glass-panel .crm-glass-lens { background: Canvas; box-shadow: none; }
+  .crm-glass-panel .crm-glass-lens,
+  .crm-glass-lens[data-refraction="ready"],
+  .crm-glass-panel .crm-glass-lens[data-refraction="ready"] { background: Canvas; box-shadow: none; }
   .crm-glass-segmented::before { display: none; }
   .crm-glass-segment:is([aria-selected="true"], [aria-current="page"]) {
     outline: 2px solid currentColor;

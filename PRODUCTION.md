@@ -18,6 +18,9 @@ procedure changes. Keep the implementation and this guide in the same change.
 
 ## Liquid Glass workspace
 
+- Refraction follows [Deep's Figma-style Liquid Glass reference](https://github.com/Miftahul-Islam-Efaz/LIQUID-GLASS): a wider curved bevel and softened interior. The CRM independently generates a rounded-rectangle height field and applies its slope to the live backdrop via an SVG sampling map. The clearer tint and lower frost are used only while the map is active. No upstream source, WebGL renderer, DOM screenshot or new dependency was copied.
+- On Chrome/Edge, scroll Leads until the rows pass under the floating toolbar to see the wider bend. The Alerts lens is shallower and more tinted to preserve text contrast and sound controls. Safari/Firefox use the existing frosted fallback.
+
 - Second pass uses Deep's [GitHub Liquid Glass topic](https://github.com/topics/liquid-glass-effect), including the directional rim/edge treatment from [Liquid Glass Studio](https://github.com/iyinchao/liquid-glass-studio) and the control-versus-panel depth guidance in the [Vaso skill](https://github.com/huozhi/vaso/blob/main/skills/vaso/SKILL.md). The [GetStream examples](https://github.com/GetStream/awesome-liquid-glass) inform the selection pill's motion. No third-party shaders, package installation, screenshots of the backdrop, or DOM cloning.
 - Alerts uses a second, shallower lens only while open. Assigned/Unassigned has a sliding indicator on Overview and matching styles in Leads; Overview tabs support Arrow keys and Home/End. Mobile navigation and Lead Details use the same glass header; Lead Details keeps its header and close button in view while its form/timeline scrolls. Data rows and fields remain solid. For a smoke test, switch views at a narrow width, use the keyboard, and open a sample Lead Details sheet to check that the timeline and close button are reachable.
 
