@@ -19,8 +19,15 @@ type Notification = {
 
 const PAGE_SIZE = 50;
 const ASSIGNMENT_ALERT_INTERVAL = 1_500;
+const DEFAULT_VOLUME = 75;
 
-function playAssignmentAlert(audio: AudioContext) {
+function volumeKey(userId: string) {
+  return `aurevia:assignment-volume:${userId}`;
+}
+
+function playAssignmentAlert(audio: AudioContext, percent: number) {
+  if (percent <= 0) return;
+  const peak = (percent / 100) * 0.3;
   const now = audio.currentTime;
   [780, 780, 1040].forEach((frequency, index) => {
     const start = now + index * 0.13;
@@ -30,8 +37,8 @@ function playAssignmentAlert(audio: AudioContext) {
     tone.type = "triangle";
     tone.frequency.value = frequency;
     volume.gain.setValueAtTime(0.001, start);
-    volume.gain.exponentialRampToValueAtTime(0.225, start + 0.008);
-    volume.gain.setValueAtTime(0.225, start + duration - 0.025);
+    volume.gain.exponentialRampToValueAtTime(peak, start + 0.008);
+    volume.gain.setValueAtTime(peak, start + duration - 0.025);
     volume.gain.exponentialRampToValueAtTime(0.001, start + duration);
     tone.connect(volume);
     volume.connect(audio.destination);
@@ -46,6 +53,9 @@ export function RealtimeNotifications() {
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [isAgent, setIsAgent] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [volume, setVolume] = useState(DEFAULT_VOLUME);
+  const [soundError, setSoundError] = useState("");
+  const volumeRef = useRef(DEFAULT_VOLUME);
   const audioRef = useRef<AudioContext | null>(null);
   const soundRef = useRef(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -87,23 +97,48 @@ export function RealtimeNotifications() {
     if (audio && audio.state !== "closed") void audio.close().catch(() => {});
   }, []);
 
+  function changeVolume(value: number) {
+    if (!Number.isFinite(value)) return;
+    const next = Math.min(100, Math.max(0, Math.round(value)));
+    volumeRef.current = next;
+    setVolume(next);
+    if (viewerId) {
+      try { window.localStorage.setItem(volumeKey(viewerId), String(next)); }
+      catch { /* The slider can still be used when browser storage is unavailable. */ }
+    }
+  }
+
+  async function getAudio() {
+    setSoundError("");
+    try {
+      // Start audio only as part of an explicit user interaction.
+      const audio = audioRef.current ?? (audioRef.current = new AudioContext());
+      await audio.resume();
+      if (audioRef.current !== audio) return null;
+      if (audio.state === "running") return audio;
+    } catch {
+      // Browser restrictions affect sound, not the in-app notification.
+    }
+    setSoundError("Sound is unavailable in this tab. Check the browser and device volume.");
+    return null;
+  }
+
+  async function testSound() {
+    const audio = await getAudio();
+    if (audio) playAssignmentAlert(audio, volumeRef.current);
+  }
+
   async function toggleSound() {
     if (soundRef.current) {
       soundRef.current = false;
       setSoundEnabled(false);
       return;
     }
-    try {
-      // Browsers require a user click before this tab can play alert audio.
-      const audio = audioRef.current ?? (audioRef.current = new AudioContext());
-      await audio.resume();
-      if (audioRef.current !== audio || audio.state !== "running") return;
-      soundRef.current = true;
-      setSoundEnabled(true);
-      playAssignmentAlert(audio);
-    } catch {
-      setError("Could not enable sound in this tab. Visual notifications still work.");
-    }
+    const audio = await getAudio();
+    if (!audio) return;
+    soundRef.current = true;
+    setSoundEnabled(true);
+    playAssignmentAlert(audio, volumeRef.current);
   }
 
   useEffect(() => {
@@ -122,6 +157,14 @@ export function RealtimeNotifications() {
       userId = viewer.id;
       setViewerId(viewer.id);
       setIsAgent(viewer.role === "employee");
+      try {
+        const stored = window.localStorage.getItem(volumeKey(viewer.id));
+        const value = stored === null ? DEFAULT_VOLUME : Number(stored);
+        if (Number.isInteger(value) && value >= 0 && value <= 100) {
+          volumeRef.current = value;
+          setVolume(value);
+        }
+      } catch { /* The default works without browser storage. */ }
       supabase = createClient();
       channel = supabase
         .channel(`crm-notifications-${viewer.id}`)
@@ -147,7 +190,7 @@ export function RealtimeNotifications() {
               lastAssignmentAlert = now;
               toast.add({ title: "New lead assigned", description: "Open Notifications to review your new lead.", type: "info" });
               const audio = audioRef.current;
-              if (soundRef.current && audio?.state === "running") playAssignmentAlert(audio);
+              if (soundRef.current && audio?.state === "running") playAssignmentAlert(audio, volumeRef.current);
             }
             // Bulk assignments can arrive in a burst. Keep every notification,
             // but coalesce page refreshes so the dashboard stays responsive.
@@ -222,10 +265,11 @@ export function RealtimeNotifications() {
         aria-expanded={isOpen}
         aria-controls="crm-notification-panel"
         title="Notifications"
-        className="relative rounded-full p-2 text-slate-600 transition-colors aria-expanded:bg-blue-50 aria-expanded:text-blue-800 hover:bg-blue-50 hover:text-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
+        className="crm-press relative inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-slate-600 aria-expanded:bg-blue-50 aria-expanded:text-blue-800 hover:bg-blue-50 hover:text-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
         onClick={() => setIsOpen((open) => !open)}
       >
         <Bell className="size-5" aria-hidden="true" />
+        <span className="hidden xl:inline">Alerts</span>
         {unreadCount > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-blue-700 px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white" aria-hidden="true">
             {unreadCount > 99 ? "99+" : unreadCount}
@@ -242,15 +286,29 @@ export function RealtimeNotifications() {
             </div>
             {unreadCount > 0 && <button type="button" disabled={busyId !== null} onClick={() => void markAllRead()} className="min-h-9 rounded-md px-2 text-xs font-semibold text-blue-800 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-50">Mark all read</button>}
           </div>
-          {isAgent && (
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2">
-              <span className="text-xs text-slate-600">New assignment sound for this tab</span>
-              <button type="button" aria-pressed={soundEnabled} onClick={() => void toggleSound()} className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-semibold text-blue-800 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
-                {soundEnabled ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
-                {soundEnabled ? "Mute sound" : "Enable sound"}
+          <div className="space-y-3 border-b border-blue-100 bg-blue-50/60 px-4 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold text-slate-900">Assignment sound</h3>
+                <p className="text-xs text-slate-600">{isAgent ? "Audible alerts for your new leads in this tab." : "Preview the alert agents hear."}</p>
+              </div>
+              <button type="button" disabled={volume === 0} onClick={() => void testSound()} className="crm-press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-700 disabled:opacity-50">
+                <Volume2 className="size-4" aria-hidden="true" /> Test sound
               </button>
             </div>
-          )}
+            <label className="flex items-center gap-2.5 text-xs font-medium text-slate-700">
+              <span>Volume</span>
+              <input type="range" min={0} max={100} step={1} value={volume} onChange={(event) => changeVolume(event.currentTarget.valueAsNumber)} className="h-8 min-w-0 flex-1 accent-blue-700 focus-visible:outline-2 focus-visible:outline-blue-700" />
+              <span className="w-9 text-right font-semibold tabular-nums" aria-hidden="true">{volume}%</span>
+            </label>
+            {isAgent && (
+              <button type="button" aria-pressed={soundEnabled} onClick={() => void toggleSound()} className="crm-press inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-700">
+                {soundEnabled ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
+                {soundEnabled ? "Mute automatic alerts" : "Enable automatic alerts"}
+              </button>
+            )}
+            {soundError && <p role="status" className="text-xs font-medium text-rose-800">{soundError}</p>}
+          </div>
           {error && <p role="alert" className="border-b border-rose-100 bg-rose-50 px-4 py-2 text-xs text-rose-800">{error}</p>}
           <div className="max-h-[min(24rem,65vh)] overflow-y-auto" aria-live="polite">
             {notifications.length === 0 ? (

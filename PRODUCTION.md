@@ -40,9 +40,10 @@ screen states otherwise.
 
 1. An admin or manager assigns a test lead from **Leads**. Standard assignment
    actions stay the same.
-2. The receiving agent keeps a CRM tab open and signed in. Open **Notifications**
-   and click **Enable sound**. A short three-beep test alert confirms the tab can play audio.
-   Use **Mute sound** to turn it off. Enable it again after a full reload.
+2. The receiving agent keeps a CRM tab open and signed in. Open **Alerts** (the bell). Use **Volume** and **Test sound** to preview the three-beep alert. The level is remembered in this browser for the signed-in account.
+   Agents use **Enable automatic alerts** to hear new assignments in the open tab,
+   and **Mute automatic alerts** to stop them. Enable automatic sound again after
+   a full reload. Admins and managers can test the alert without assigning a lead.
 3. A new assignment produces a generic popup and an unread bell entry for that
    agent. The bell entry opens the matching lead, subject to normal access rules.
    No patient name appears in the popup. Existing administrator/manager history
@@ -53,7 +54,7 @@ screen states otherwise.
    after sign-in.
 
 If the bell works but not audio, confirm the sound control is enabled, the
-browser tab and OS are not muted, and the test chime plays. If the bell is empty,
+browser tab and OS are not muted, and **Test sound** plays at a volume above zero. If the bell is empty,
 check the owner and Assignment History, then confirm the Supabase
 `crm_notify_lead_changes` trigger, `crm_notifications` Realtime publication and
 recipient-only policy. Never relax the policy as a notification workaround.
@@ -324,6 +325,7 @@ check application, database and hosting logs before changing permissions.
 
 | Date | Change | Verification |
 |---|---|---|
+| 2026-12-04 | Made assignment sound controls discoverable in Alerts: Test sound and 0–100% Volume for all roles, with automatic sound opt-in for agents only. | Volume is remembered per browser and account. No notification recipient, role, or database changes. |
 | 2026-12-04 | Made routine agent actions feel responsive: tactile controls, committed-status/note feedback, clear selected follow-up filters, and shorter drawer motion. | No backend or permission changes. Reduced Motion disables added scale and background animation; status popups omit patient identifiers. |
 | 2026-12-04 | Switched new-assignment sound to a short three-beep alert. | Verified matching demo audio, no clipping, and unchanged recipient/mute handling. |
 | 2026-12-04 | Refined dashboard navigation with glass on the toolbar and notification panel, solid data surfaces, and mobile-safe panel placement. | An animation applies only without reduced-motion preference; reduced transparency and unsupported browsers get solid surfaces. No data, role, or notification delivery behavior changed. |
