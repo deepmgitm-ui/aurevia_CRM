@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { UserPlus, Users } from "lucide-react";
+import { Search, UserPlus, Users } from "lucide-react";
 
 import type { TeamStats } from "@/app/actions/leads";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,7 +16,12 @@ export function LeadAssignmentTabs({ team }: { team: TeamStats }) {
   const [activeTab, setActiveTab] = useState<AssignmentTab>(
     "assigned",
   );
+  const [agentQuery, setAgentQuery] = useState("");
   const assigned = Math.max(0, team.total - team.unassigned);
+  const agentSearch = agentQuery.trim().toLocaleLowerCase();
+  const visibleAgents = agentSearch
+    ? team.employees.filter((employee) => employee.name.toLocaleLowerCase().includes(agentSearch))
+    : team.employees;
 
   return (
     <section className="space-y-4" aria-label="Lead assignment overview">
@@ -126,7 +131,33 @@ export function LeadAssignmentTabs({ team }: { team: TeamStats }) {
             </p>
           </CardContent>
         </Card>
-        <TeamOverview team={team} />
+        {team.employees.length > 1 && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <label className="relative block w-full sm:max-w-xs">
+              <span className="sr-only">Find an agent by name</span>
+              <Search className="pointer-events-none absolute left-3 top-3 size-4 text-slate-500" aria-hidden="true" />
+              <input
+                type="search"
+                value={agentQuery}
+                onChange={(event) => setAgentQuery(event.target.value)}
+                placeholder="Find an agent…"
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-950 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              />
+            </label>
+            {agentSearch && (
+              <span role="status" className="text-xs text-slate-600">
+                {visibleAgents.length} of {team.employees.length} agents
+              </span>
+            )}
+          </div>
+        )}
+        {agentSearch && visibleAgents.length === 0 ? (
+          <p className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+            No agents match this name. Try a different search.
+          </p>
+        ) : (
+          <TeamOverview team={agentSearch ? { ...team, employees: visibleAgents } : team} />
+        )}
       </div>
     </section>
   );
