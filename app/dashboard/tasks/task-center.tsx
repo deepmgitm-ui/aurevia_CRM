@@ -254,8 +254,9 @@ export function TaskCenter({ leads: initialLeads, initialPage }: { leads: TaskLe
           <button
             key={card.label}
             type="button"
+            aria-pressed={card.active}
             disabled={loading||Boolean(busyId)} onClick={() => void load(card.next,query,1)}
-            className={`rounded-xl border bg-white p-4 text-left shadow-sm transition hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${card.active ? "border-slate-900 ring-1 ring-slate-900/10" : "border-slate-200"}`}
+            className={`crm-press rounded-xl border p-4 text-left shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${card.active ? "border-blue-300 bg-blue-50 text-blue-950" : "border-slate-200 bg-white text-slate-950 hover:border-blue-200"}`}
           >
             <p className="text-xs font-semibold text-slate-500">{card.label}</p>
             <p className="mt-2 text-3xl font-semibold text-slate-950">{card.value}</p>
@@ -297,7 +298,7 @@ export function TaskCenter({ leads: initialLeads, initialPage }: { leads: TaskLe
                 const isOverdue = bucket !== "stale" && key < today;
                 const lastTouched = lead.last_touched_at ? new Date(lead.last_touched_at) : null;
                 return (
-                  <tr key={lead.id} className="border-b border-slate-100 last:border-b-0">
+                  <tr key={lead.id} aria-busy={busyId === lead.id} className="border-b border-slate-100 last:border-b-0">
                     <td className="px-4 py-3 align-top">
                       <div className="font-semibold text-slate-900">{score}</div>
                       <div className="text-xs text-slate-400">{priority}</div>

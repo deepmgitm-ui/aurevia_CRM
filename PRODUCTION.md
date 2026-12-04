@@ -324,6 +324,7 @@ check application, database and hosting logs before changing permissions.
 
 | Date | Change | Verification |
 |---|---|---|
+| 2026-12-04 | Made routine agent actions feel responsive: tactile controls, committed-status/note feedback, clear selected follow-up filters, and shorter drawer motion. | No backend or permission changes. Reduced Motion disables added scale and background animation; status popups omit patient identifiers. |
 | 2026-12-04 | Switched new-assignment sound to a short three-beep alert. | Verified matching demo audio, no clipping, and unchanged recipient/mute handling. |
 | 2026-12-04 | Refined dashboard navigation with glass on the toolbar and notification panel, solid data surfaces, and mobile-safe panel placement. | An animation applies only without reduced-motion preference; reduced transparency and unsupported browsers get solid surfaces. No data, role, or notification delivery behavior changed. |
 | 2026-12-04 | Made the assignment chime more audible without changing its pitch, timing or notification rules. | Synthesized sample measured about 9.5 dB louder at peak, with no clipping. Browser and OS volume still apply. |

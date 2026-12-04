@@ -215,12 +215,12 @@ export function LeadDetailDrawer({
         toast.add({ title: "Changes saved with a timeline warning", description: update.warning, type: "error" });
       } else if (patch.status && update.data.status !== lead.status) {
         toast.add({
-          title: `Status changed for ${update.data.name || lead.name || "patient"}`,
-          description: `${update.data.phone || lead.phone || "No phone"} · ${lead.status || "—"} → ${update.data.status || "—"}`,
+          title: "Status updated",
+          description: `${lead.status || "—"} → ${update.data.status || "—"}`,
           type: "success",
         });
       } else {
-        toast.add({ title: successTitle });
+        toast.add({ title: successTitle, type: "success" });
       }
     } catch (error) {
       const latestLead = await reloadLeadOrKeepCurrent(lead);
@@ -301,7 +301,7 @@ export function LeadDetailDrawer({
       setLead(response.data);
       onMutated?.(response.data);
       if (response.warning) toast.add({ title: "Date saved with a timeline warning", description: response.warning, type: "error" });
-      else toast.add({ title: "Appointment date saved" });
+      else toast.add({ title: "Appointment date saved", type: "success" });
     } catch {
       toast.add({ title: "Date not saved", description: "Unable to reach the server. Please try again.", type: "error" });
     } finally {
@@ -329,7 +329,7 @@ export function LeadDetailDrawer({
       const refreshed = await getLeadActivities(lead.id);
       if (refreshed.success) {
         setActivities(refreshed.data);
-        toast.add({ title: "Note added" });
+        toast.add({ title: "Note added", type: "success" });
       } else {
         toast.add({ title: "Note saved", description: "The timeline could not refresh. Reopen the lead to see it.", type: "error" });
       }

@@ -6,7 +6,7 @@ import { voiceBotTreatment } from "@/lib/lead-treatment";
 import { PhonePreview } from "./phone-preview";
 import { useRouter } from "next/navigation";
 import Papa from "papaparse";
-import { ArrowRightLeft, CalendarDays, ChevronLeft, ChevronRight, ClipboardPaste, Dices, Download, FileUp, Loader2, Pencil, Plus, RotateCcw, Search, SearchX, Trash2, UserRound, UserRoundPlus, Users, X } from "lucide-react";
+import { ArrowRightLeft, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardPaste, Dices, Download, FileUp, Loader2, Pencil, Plus, RotateCcw, Search, SearchX, Trash2, UserRound, UserRoundPlus, Users, X } from "lucide-react";
 import {
   findLeadImportHeaderRow,
   getRecognizedLeadImportFields,
@@ -521,6 +521,11 @@ export function LeadsTable({
   const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
   const [isCreatingLead, setIsCreatingLead] = useState(false);
   const [savingLeadIds, setSavingLeadIds] = useState<Set<string>>(() => new Set());
+  const [lastSavedLead, setLastSavedLead] = useState<{ id: string; label: string } | null>(null);
+  const savedFeedbackTimer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (savedFeedbackTimer.current !== null) window.clearTimeout(savedFeedbackTimer.current);
+  }, []);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const leadEditsVersionRef = useRef<string | undefined>(undefined);
   const autoOpenedLeadIdRef = useRef<string | null>(null);
@@ -744,6 +749,15 @@ export function LeadsTable({
   useEffect(() => () => {
     if (successSummaryRef.current.timer) clearTimeout(successSummaryRef.current.timer);
   }, []);
+
+  function markLeadSaved(id: string, label: string) {
+    if (savedFeedbackTimer.current !== null) window.clearTimeout(savedFeedbackTimer.current);
+    setLastSavedLead({ id, label });
+    savedFeedbackTimer.current = window.setTimeout(() => {
+      savedFeedbackTimer.current = null;
+      setLastSavedLead(null);
+    }, 1_600);
+  }
 
   function setLeadSaving(id: string, saving: boolean) {
     setSavingLeadIds((current) => {
@@ -1384,10 +1398,11 @@ export function LeadsTable({
         }
         if (response.warning) toast.add({ title: "Status saved with a timeline warning", description: response.warning, type: "error" });
         toast.add({
-          title: `Status changed for ${response.data.name || lead.name || "patient"}`,
-          description: `${response.data.phone || lead.phone || "No phone"} · ${leadStatusLabel(lead.status) || "—"} → ${leadStatusLabel(response.data.status || status)}`,
+          title: "Status updated",
+          description: `${leadStatusLabel(lead.status) || "—"} → ${leadStatusLabel(response.data.status || status)}`,
           type: "success",
         });
+        markLeadSaved(lead.id, "Status saved");
         await fetchPage(page);
         router.refresh();
         // Celebrate only when entering a completed surgery status.
@@ -2139,6 +2154,7 @@ export function LeadsTable({
       }
       setQuickNoteLead(null);
       setQuickNote("");
+      markLeadSaved(lead.id, "Note saved");
       queueSuccessSummary("notes");
     } catch (error) {
       toast.add({
@@ -2797,10 +2813,10 @@ export function LeadsTable({
                 const originalSourceStatus = lead.imported_status?.trim() || lead.intake_status?.trim() || "";
                 const treatment = treatmentCellData(lead);
                 return (
-                <TableRow key={lead.id} className={lead.id === initialFocusedLead?.id ? "bg-blue-50 ring-1 ring-inset ring-blue-200" : assignmentBatchRowClass(lead.assignment_batch_id) || (isNew ? "bg-blue-50/50" : undefined)}>
+                <TableRow key={lead.id} aria-busy={savingLeadIds.has(lead.id) || (isSavingQuickNote && quickNoteLead?.id === lead.id)} data-crm-saved={lastSavedLead?.id === lead.id ? "" : undefined} className={lead.id === initialFocusedLead?.id ? "bg-blue-50 ring-1 ring-inset ring-blue-200" : assignmentBatchRowClass(lead.assignment_batch_id) || (isNew ? "bg-blue-50/50" : undefined)}>
                   <TableCell className="py-3 font-mono text-xs tabular-nums text-slate-500">{lead.lead_sequence_id == null ? "—" : `#${lead.lead_sequence_id.toLocaleString("en-IN")}`}</TableCell>
                   {canDelete && <TableCell className="w-10 py-3"><input type="checkbox" aria-label={`Select ${lead.name}`} checked={selectedLeads.includes(lead.id)} onChange={(event) => toggleLeadSelection(lead.id, event.target.checked)} /></TableCell>}
-                  <TableCell className="w-[250px] max-w-[250px] py-3"><div className="flex items-center gap-1.5"><button type="button" className="min-w-0 flex-1 truncate text-left font-semibold text-slate-900 hover:underline" onClick={() => handleViewLead(lead)}>{lead.name}</button><button type="button" aria-label={`Edit ${lead.name}`} title="Edit lead" className="shrink-0 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700" onClick={() => handleEditLead(lead)}><Pencil className="size-3.5" aria-hidden="true" /></button></div><Badge className={`mt-1 w-fit rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusBadgeClass}`}>{workflowLabel === "New" || workflowLabel === "Fresh" || workflowLabel === "Follow-up" ? workflowLabel : leadStatusLabel(leadStatus)}</Badge>{originalSourceStatus && <p className="mt-1 max-w-full break-words whitespace-normal text-[11px] text-slate-500">Source status: {leadStatusLabel(originalSourceStatus)}</p>}{lead.had_previous_assignment && <Badge className="ml-1 mt-1 w-fit rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[10px] font-medium text-violet-700">Previous history</Badge>}<p className="max-w-full break-words whitespace-normal text-xs text-muted-foreground">{lead.email}</p>{canSeeSource && <Badge className={`mt-1 ${sourceBadgeClass(lead.source)}`}>{lead.source}</Badge>}</TableCell>
+                  <TableCell className="w-[250px] max-w-[250px] py-3"><div className="flex items-center gap-1.5"><button type="button" className="min-w-0 flex-1 truncate text-left font-semibold text-slate-900 hover:underline" onClick={() => handleViewLead(lead)}>{lead.name}</button>{lastSavedLead?.id === lead.id && <span aria-hidden="true" className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-900"><Check className="size-3" />{lastSavedLead.label}</span>}<button type="button" aria-label={`Edit ${lead.name}`} title="Edit lead" className="shrink-0 crm-press rounded-md p-1 text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-blue-700" onClick={() => handleEditLead(lead)}><Pencil className="size-3.5" aria-hidden="true" /></button></div><Badge className={`mt-1 w-fit rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusBadgeClass}`}>{workflowLabel === "New" || workflowLabel === "Fresh" || workflowLabel === "Follow-up" ? workflowLabel : leadStatusLabel(leadStatus)}</Badge>{originalSourceStatus && <p className="mt-1 max-w-full break-words whitespace-normal text-[11px] text-slate-500">Source status: {leadStatusLabel(originalSourceStatus)}</p>}{lead.had_previous_assignment && <Badge className="ml-1 mt-1 w-fit rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[10px] font-medium text-violet-700">Previous history</Badge>}<p className="max-w-full break-words whitespace-normal text-xs text-muted-foreground">{lead.email}</p>{canSeeSource && <Badge className={`mt-1 ${sourceBadgeClass(lead.source)}`}>{lead.source}</Badge>}</TableCell>
                   <TableCell className="min-w-[130px]">
                     <span className="font-medium tabular-nums">
                       <PhonePreview value={lead.phone} className="text-sm text-slate-700" />
@@ -2882,7 +2898,7 @@ export function LeadsTable({
                     <SelectTrigger size="sm" aria-label={`Assigned employee for ${lead.name}`} className="w-full max-w-[170px]"><SelectValue placeholder="Unassigned" /></SelectTrigger>
                     <SelectContent><SelectItem value="-">Unassigned</SelectItem>{employees.map((employee) => <SelectItem key={employee.id} value={employee.name}>{employee.name}</SelectItem>)}</SelectContent>
                   </Select></TableCell>
-                  <TableCell className="w-[250px] max-w-[250px] py-3"><div className="flex max-w-full items-start gap-2"><span className="line-clamp-2 min-w-0 break-words whitespace-normal text-xs text-slate-600" title={lead.remarks === "-" ? "" : lead.remarks}>{lead.remarks === "-" ? "" : lead.remarks}</span><Button type="button" variant="ghost" size="xs" className="shrink-0 whitespace-nowrap px-1.5" onClick={() => setQuickNoteLead(lead)}>✏️ Note</Button></div>{lead.remarks_updated_at && <p className="mt-1 text-[10px] font-medium text-blue-700">Remark updated {formatLeadTimeDisplay(lead.remarks_updated_at)}</p>}</TableCell>
+                  <TableCell className="w-[250px] max-w-[250px] py-3"><div className="flex max-w-full items-start gap-2"><span className="line-clamp-2 min-w-0 break-words whitespace-normal text-xs text-slate-600" title={lead.remarks === "-" ? "" : lead.remarks}>{lead.remarks === "-" ? "" : lead.remarks}</span><Button type="button" variant="ghost" size="xs" className="shrink-0 whitespace-nowrap px-1.5" onClick={() => setQuickNoteLead(lead)}><Pencil className="size-3" aria-hidden="true" /> Note</Button></div>{lead.remarks_updated_at && <p className="mt-1 text-[10px] font-medium text-blue-700">Remark updated {formatLeadTimeDisplay(lead.remarks_updated_at)}</p>}</TableCell>
                 </TableRow>
                 );
               })}
