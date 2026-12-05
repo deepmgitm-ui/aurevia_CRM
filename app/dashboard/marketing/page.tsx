@@ -38,6 +38,7 @@ export default async function MarketingPage({ searchParams }: {
   ]);
   const campaigns = [...live.campaigns].sort((a, b) =>
     Number(b.status === "ACTIVE") - Number(a.status === "ACTIVE") || a.name.localeCompare(b.name));
+  const activeCount = campaigns.filter((campaign) => campaign.status === "ACTIVE").length;
   const selectedCampaign = campaigns.find((campaign) => campaign.id === campaignId);
   const adsets = selectedCampaign && campaignId
     ? await fetchAureviaCampaignAds(campaignId).catch(() => null)
@@ -53,42 +54,26 @@ export default async function MarketingPage({ searchParams }: {
 
   return (
     <div className="space-y-5">
-      <header className={panel}>
-        <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">Marketing</p>
-        <h1 className="mt-1 text-2xl font-semibold">Meta Campaigns</h1>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          Aurevia campaigns and the Instant Form leads already saved in the CRM. Ads remain read-only.
-        </p>
-        <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-          <span role="status">{subscribed === true ? "Page subscribed" : subscribed === false ? "Page not subscribed" : "Page subscription not verified"}</span>
-          {serverConfigured && subscribed !== true && viewer.data.role === "admin" && (
-            <form action={connectAureviaMeta}>
-              <button className="rounded-lg bg-blue-600 px-3 py-2 font-medium text-white hover:bg-blue-700" type="submit">Connect Aurevia Page</button>
-            </form>
-          )}
-          {!serverConfigured && (
-            <a className="text-blue-700 underline dark:text-blue-300" href={`${META_PRODUCTION_ORIGIN}/dashboard/marketing`}>Open the Render CRM to connect Meta</a>
-          )}
-        </div>
-        {params.meta === "error" && <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">Meta could not complete the connection. Check the system user's Page permissions and Meta app settings before retrying.</p>}
-        {params.meta === "connected" && <p role="status" className="mt-3 text-sm">Meta accepted the subscription. Send a test lead to verify delivery.</p>}
-        {live.error && <p role="alert" className="mt-3 text-sm text-amber-800 dark:text-amber-200">{live.error}</p>}
-      </header>
       <section className={panel}>
-        <h2 className="font-semibold">Campaigns</h2>
-        <div className="mt-3 flex flex-wrap gap-3 text-sm">
-          <Link className="underline" href="/dashboard/marketing" prefetch={false}>All Meta leads</Link>
-          <Link className="underline" href="/dashboard/marketing?campaign=unmatched" prefetch={false}>Unmatched</Link>
-        </div>
+        <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">Marketing</p>
+        <h1 className="mt-1 text-2xl font-semibold">{selectedCampaign?.name ?? "Meta Campaigns"}</h1>
+        {campaigns.length > 0 && <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{activeCount} active · {campaigns.length} total</p>}
         {campaigns.length === 0 ? <p className="mt-3 text-sm text-slate-500">No live campaign list is available.</p> : (
           <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {campaigns.map((campaign) => <li key={campaign.id}>
-              <Link prefetch={false} aria-current={campaign.id === campaignId ? "page" : undefined} className="flex min-h-11 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm hover:border-blue-500 aria-[current=page]:border-blue-600" href={`/dashboard/marketing?campaign=${campaign.id}`}>
-                <span>{campaign.name}</span><span className="text-xs">{campaign.status ?? "Unknown"}</span>
+              <Link prefetch={false} aria-current={campaign.id === campaignId ? "page" : undefined} className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm hover:border-blue-500 dark:border-slate-800 aria-[current=page]:border-blue-600" href={`/dashboard/marketing?campaign=${campaign.id}`}>
+                <span className="min-w-0 break-words font-semibold">{campaign.name}</span>
+                <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${campaign.status === "ACTIVE" ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}>
+                  {campaign.status === "ACTIVE" ? "Active" : campaign.status === "PAUSED" ? "Paused" : campaign.status ?? "Unknown"}
+                </span>
               </Link>
             </li>)}
           </ul>
         )}
+        <div className="mt-3 flex flex-wrap gap-3 text-sm">
+          <Link className="underline" href="/dashboard/marketing" prefetch={false}>All Meta leads</Link>
+          <Link className="underline" href="/dashboard/marketing?campaign=unmatched" prefetch={false}>Unmatched</Link>
+        </div>
       </section>
       {selectedCampaign && (
         <section className={panel}>
@@ -119,6 +104,23 @@ export default async function MarketingPage({ searchParams }: {
           {pageNumber > 1 && <Link prefetch={false} className="underline" href={href(pageNumber - 1)}>Previous</Link>}
           {(leadResult.count ?? 0) > pageNumber * PAGE_SIZE && <Link prefetch={false} className="underline" href={href(pageNumber + 1)}>Next</Link>}
         </nav>
+      </section>
+      <section className={panel}>
+        <h2 className="font-semibold">Meta connection</h2>
+        <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+          <span role="status">{subscribed === true ? "Page subscribed" : subscribed === false ? "Page not subscribed" : "Page subscription not verified"}</span>
+          {serverConfigured && subscribed !== true && viewer.data.role === "admin" && (
+            <form action={connectAureviaMeta}>
+              <button className="rounded-lg bg-blue-600 px-3 py-2 font-medium text-white hover:bg-blue-700" type="submit">Connect Aurevia Page</button>
+            </form>
+          )}
+          {!serverConfigured && (
+            <a className="text-blue-700 underline dark:text-blue-300" href={`${META_PRODUCTION_ORIGIN}/dashboard/marketing`}>Open the Render CRM to connect Meta</a>
+          )}
+        </div>
+        {params.meta === "error" && <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">Meta could not complete the connection. Check the system user's Page permissions and Meta app settings before retrying.</p>}
+        {params.meta === "connected" && <p role="status" className="mt-3 text-sm">Meta accepted the subscription. Send a test lead to verify delivery.</p>}
+        {live.error && <p role="alert" className="mt-3 text-sm text-amber-800 dark:text-amber-200">{live.error}</p>}
       </section>
     </div>
   );
