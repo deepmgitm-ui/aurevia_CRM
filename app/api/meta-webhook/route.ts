@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { extractMetaLead } from "@/lib/meta-lead";
 import { getLeadgenEvents } from "@/lib/meta-webhook";
-import { getMetaWebhookAccessToken } from "@/lib/meta-integration";
+import { AUREVIA_META_PAGE, getMetaWebhookAccessToken, hasMetaSystemConnection, metaWebhookVerifyToken } from "@/lib/meta-integration";
 
 export const runtime = "nodejs";
 // Never cache the verification endpoint — Meta's "Verify and Save" must always hit the live handler.
@@ -18,7 +18,7 @@ const META_GRAPH_API_VERSION = (process.env.META_GRAPH_API_VERSION?.trim() || "v
 // repo verify the webhook. Local development keeps the friendly value so
 // `next dev` works before a full Meta app is configured.
 const META_VERIFY_TOKEN =
-  process.env.META_VERIFY_TOKEN?.trim() ||
+  metaWebhookVerifyToken() ||
   (process.env.NODE_ENV === "production" ? "" : "aurevia_super_secret_token_123");
 
 // Required for public lead writes. The POST handler returns 503 until this is
@@ -196,6 +196,7 @@ export async function POST(request: NextRequest) {
     const results: { leadId?: string; duplicate?: boolean; reviewQueued?: boolean; assignedTo?: string }[] = [];
     const accessTokens = new Map<string, string | null>();
     for (const { leadgenId, pageId } of events) {
+      if (hasMetaSystemConnection() && (pageId !== AUREVIA_META_PAGE || !/^\d{5,32}$/.test(leadgenId))) continue;
       // A retry for a Meta lead already stored can be acknowledged immediately,
       // even if the Graph token has since expired.
       const { data: existingMetaLead, error: existingMetaLeadError } = await supabase
@@ -232,8 +233,8 @@ export async function POST(request: NextRequest) {
       // `campaign_name` / `form_id` give every lead a traceable origin without
       // another API call.
       const graphResponse = await fetch(
-        `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${leadgenId}?fields=field_data,campaign_id,campaign_name,form_id&access_token=${encodeURIComponent(accessToken)}`,
-        { signal: AbortSignal.timeout(12_000) },
+        `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${encodeURIComponent(leadgenId)}?fields=field_data,campaign_id,campaign_name,form_id`,
+        { headers: { Authorization: `Bearer ${accessToken}` }, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(12_000) },
       );
       const graphResult = (await graphResponse.json()) as JsonValue;
       const graphObject = getObject(graphResult);
@@ -242,7 +243,7 @@ export async function POST(request: NextRequest) {
         console.error("[Meta Webhook][POST] Graph API request failed", {
           requestId,
           status: graphResponse.status,
-          error: JSON.stringify(graphObject.error ?? null),
+          code: getObject(graphObject.error).code ?? null,
         });
         return NextResponse.json(
           { success: false, error: "Unable to fetch lead details from the Meta Graph API." },
@@ -341,7 +342,7 @@ export async function POST(request: NextRequest) {
       results.push({ leadId: result.lead_id, assignedTo: result.assigned_to, duplicate: result.duplicate });
     }
 
-    return NextResponse.json({ success: true, processed: results.length, results }, { status: 200 });
+    return NextResponse.json({ success: true, processed: results.length }, { status: 200 });
   } catch (error) {
     console.error("[Meta Webhook][POST] Unexpected error", {
       requestId,

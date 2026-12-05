@@ -25,7 +25,7 @@ export function getLeadgenEvents(payload: unknown): MetaLeadgenEvent[] {
       if (stringValue(change.field) !== "leadgen") return [];
       const value = objectValue(change.value);
       const leadgenId = stringValue(value.leadgen_id);
-      return leadgenId ? [{ leadgenId, pageId: stringValue(value.page_id) }] : [];
+      return leadgenId ? [{ leadgenId, pageId: stringValue(value.page_id) ?? stringValue(entry.id) }] : [];
     });
   });
 }

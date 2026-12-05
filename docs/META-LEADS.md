@@ -71,3 +71,35 @@ idempotent. See [Render's Free instance limits](https://render.com/docs/free).
   permissions and Page access in Meta Business settings.
 - Delivery succeeds but the lead is absent: inspect Render service logs by
   request ID and verify `SUPABASE_SERVICE_ROLE_KEY` and the Supabase URL.
+
+## Aurevia 3: one-time server connection
+
+For the Aurevia-owned Facebook Page (`974618082408917`) and ad account
+(`1180710271576033`), prefer the dedicated Meta system user rather than personal
+OAuth. Assign only this app, this Page, and this ad account to the system user;
+grant only the token permissions required to read campaigns and receive leads.
+Store `META_SYSTEM_USER_ACCESS_TOKEN` and `META_APP_SECRET` on Render as secrets.
+Use Meta's Never expiration option only if available and appropriate; a revoked
+token or removed asset permission still stops the sync. An explicit
+`META_VERIFY_TOKEN` can be used; otherwise this mode derives a private verify
+token from the App Secret. Never paste these values into chat or Git.
+
+1. After deploying the CRM, sign in as a CRM admin on Render and open
+   **Marketing → Meta Campaigns**. The campaign list uses the one configured ad
+   account and displays currently active campaigns first. A campaign opens its
+   ads/ad sets and the leads stored with its exact campaign ID.
+2. Click **Connect Aurevia Page** once. It checks Page and campaign access and
+   registers the production `leadgen` webhook if needed. It will not overwrite
+   a different existing Page callback. If Meta denies access, check system user
+   roles, Page permissions, token scopes, and app approval in Meta.
+3. Send a synthetic test submission using Meta's Lead Ads Testing tool and check
+   **Marketing → All Meta leads**. Tests without a real ad ID can appear in
+   **Unmatched**. Verify campaign association with an approved campaign-linked
+   test and verify replay does not add another CRM lead.
+4. No further setup per new campaign or Instant Form on these assets. This
+   webhook handles new submissions; it does not automatically import historical
+   leads that were never saved in the CRM.
+
+Only the primary Render host needs the Meta secrets. Other hosts can still
+show saved Meta leads under the same CRM authorization rules. The website form
+intake stays separate and unchanged. Do not copy patient data back into Meta.

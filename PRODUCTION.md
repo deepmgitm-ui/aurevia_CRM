@@ -49,6 +49,18 @@ screen states otherwise.
 | Manage imports, duplicates, closed leads and automation | Settings (`/dashboard/settings`) and Closed Leads Review (`/dashboard/closed-lead-reviews`), subject to role |
 | Manage staff accounts and permissions | Settings → staff controls; account creation, deletion, role changes and password resets for other users are admin-only |
 
+### Meta campaigns and Instant Forms
+
+- On Render, **Marketing → Meta Campaigns** reads the Aurevia ad account and
+  shows saved leads by exact Meta campaign ID. Admins connect the Aurevia
+  Healthcare Page once; CRM managers may view but not initiate the connection.
+- Configure the dedicated Meta system user only on Render. See
+  [Meta setup and test procedure](docs/META-LEADS.md). If Meta revokes the token
+  or changes asset access, resolve that in Meta before reconnecting.
+- The existing signed webhook and duplicate-review rules remain in place. No
+  website form, lead access policy, or CRM-to-Meta export was added. Older
+  submissions not already in the CRM are not backfilled by webhook delivery.
+
 ### New lead assignment notification
 
 1. Assignment sound is enabled by default for employees, admins, and managers.
