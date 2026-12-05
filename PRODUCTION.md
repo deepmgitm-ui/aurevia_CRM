@@ -51,28 +51,24 @@ screen states otherwise.
 
 ### New lead assignment notification
 
-1. An admin or manager assigns a test lead from **Leads**. Standard assignment
-   actions stay the same.
-2. The receiving agent keeps a CRM tab open and signed in. Open **Alerts** (the bell). Use **Volume** and **Test sound** to preview the three-beep alert. The level is remembered in this browser for the signed-in account.
-   Agents use **Enable automatic alerts** to hear new assignments in the open tab,
-   and **Mute automatic alerts** to stop them. Enable automatic sound again after
-   a full reload. Admins and managers can test the alert without assigning a lead.
-3. A new assignment produces a generic popup and an unread bell entry for that
-   agent. The bell entry opens the matching lead, subject to normal access rules.
-   No patient name appears in the popup. Existing administrator/manager history
-   notifications remain available but do not play the new assignment chime.
-4. Bulk bursts may play only one chime per short interval; all unread rows still
-   persist. This is an in-app notification, not an OS, phone, email or WhatsApp
-   push. Closing the CRM tab stops live sound; unread entries are available
-   after sign-in.
+1. Assignment sound is enabled by default for employees, admins, and managers.
+   Employees hear their incoming assignments; admins and managers hear assignment
+   changes already sent to their own inbox. No recipients or permissions changed.
+2. Keep the CRM tab open and signed in. A normal click, tap, or keypress in the
+   tab lets the browser start audio; there is no separate opt-in. If an
+   assignment arrived just before interaction, one recent chime may play.
+3. **Alerts → Volume** (10–100%) and **Test sound** work for all roles. The volume
+   is remembered per browser and account. An old saved 0% starts at the default
+   audible level. Browser and device mute still apply.
+4. A generic popup and an unread bell entry accompany qualifying assignments.
+   The popup shows no patient details. A bulk burst may play only one chime per
+   short interval, but all unread entries still persist. This is in-app sound:
+   a closed or suspended tab cannot reliably play it.
 
-If the bell works but not audio, confirm the sound control is enabled, the
-browser tab and OS are not muted, and **Test sound** plays at a volume above zero. If the bell is empty,
-check the owner and Assignment History, then confirm the Supabase
-`crm_notify_lead_changes` trigger, `crm_notifications` Realtime publication and
-recipient-only policy. Never relax the policy as a notification workaround.
-For production smoke testing use authorized test accounts and a synthetic
-lead; do not assign a real patient's lead as a test.
+If the bell works but sound doesn't, click inside the tab and use **Test sound**.
+If the bell is empty, check the owner and Assignment History, then confirm the
+Supabase trigger, Realtime publication and recipient-only policy. Never relax
+the policy as a notification workaround. Use only synthetic data for live QA.
 
 ## Core behavior contracts
 
