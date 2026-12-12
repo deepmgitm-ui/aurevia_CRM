@@ -1415,7 +1415,7 @@ export function LeadsTable({
           onChange={(value) => void save(value)}
         />
         {current && <AddRepeatVisit key={lead.id + column} leadId={lead.id}
-          kind={field.kind === "ipdDone" ? "ipdDone" : "opdBooked"} disabled={savingLeadIds.has(lead.id)} />}
+          initialType={field.kind === "ipdDone" ? "ipdBooked" : "opdBooked"} disabled={savingLeadIds.has(lead.id)} />}
       </div>
     );
   }

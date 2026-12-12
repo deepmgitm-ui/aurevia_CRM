@@ -43,3 +43,10 @@ visit rows as repeat visits. The calendar still shows only the current status-li
 a lead; earlier detached legacy rows are not reclassified. Explicit additional
 visits stay visible even if the lead moves between OPD and IPD. This change does not alter the existing lead-retention or
 manual deletion-recovery scope.
+
+On **Leads → Add another date**, choose **OPD Booked**, **OPD Done**,
+**IPD Booked**, or **IPD Done**. Done dates must be today or earlier in IST.
+An agent can record a booked or completed additional visit only for their
+assigned lead. The primary date, lead status and ownership remain unchanged.
+Apply `20261212095300_allow_assigned_employee_repeat_completed_visits.sql`
+before deploying this four-choice Leads editor.

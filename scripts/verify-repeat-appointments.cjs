@@ -15,6 +15,8 @@ const ids = {
   opd3: "00000000-0000-4000-8000-000000000023",
   ipd1: "00000000-0000-4000-8000-000000000024",
   ipd2: "00000000-0000-4000-8000-000000000025",
+  agentDoneOpd: "00000000-0000-4000-8000-000000000028",
+  agentDoneIpd: "00000000-0000-4000-8000-000000000027",
   agentVisit: "00000000-0000-4000-8000-000000000026",
 };
 async function test() {
@@ -75,6 +77,7 @@ async function test() {
       values ('${ids.primary}','${ids.sunil}','opdBooked','booked','2026-10-01','opd_booked_date','${ids.agent}');
     `);
     await db.exec(fs.readFileSync("supabase/migrations/20261212093500_add_repeat_appointments.sql","utf8"));
+    await db.exec(fs.readFileSync("supabase/migrations/20261212095300_allow_assigned_employee_repeat_completed_visits.sql","utf8"));
     await db.exec(`
       create trigger crm_appointment_guard before insert or update on public.crm_appointments
       for each row execute function crm_private.appointment_guard();
@@ -86,7 +89,7 @@ async function test() {
     const actor = (id, role) => db.exec(`reset role; set test.actor_id='${id}'; set test.actor_role='${role}'; set role authenticated`);
     const input = (requestId, kind, date, other = {}) => ({ requestId, kind, date, appointmentStatus: "booked", leadId: ids.sunil, ...other });
     const save = (payload) => db.query("select public.crm_save_additional_appointment($1::jsonb) as saved",[JSON.stringify(payload)]);
-    const visit = async (id) => (await db.query("select id, starts_on::text,kind,status, legacy_column, additional_visit, updated_at::text, assigned_profile_id from public.crm_appointments where id=$1",[id])).rows[0];
+    const visit = async (id) => (await db.query("select id, starts_on::text,kind,status, legacy_column, additional_visit, updated_at::text, assigned_profile_id, performed_by from public.crm_appointments where id=$1",[id])).rows[0];
     const change = (id, status) => db.query("select public.crm_change_appointment_status($1,$2)",[id,status]);
     const lead = async () => (await db.query("select status,opd_booked_date,opd_done_date,ipd_done_date from public.leads where id=$1",[ids.sunil])).rows[0];
     await actor(ids.admin,"admin");
@@ -121,7 +124,16 @@ async function test() {
     await save(input(ids.agentVisit, "opdBooked","2026-10-08"));
     assert.equal((await visit(ids.agentVisit)).assigned_profile_id,ids.agent);
     await assert.rejects(save(input("", "opdBooked","2026-10-08",{leadId:ids.unrelated})),/Patient unavailable/);
-    await assert.rejects(save(input("", "opdBooked","2026-10-08",{appointmentStatus:"completed"})),/Agents can only book/);
+    const added = input(ids.agentDoneOpd, "opdBooked","2026-10-08",{appointmentStatus:"completed"});
+    assert.deepEqual((await save(added)).rows, (await save(added)).rows);
+    await save(input(ids.agentDoneIpd, "ipdDone","2026-10-10",{appointmentStatus:"completed"}));
+    assert.equal((await visit(ids.agentDoneOpd)).status,"completed");
+    assert.equal((await visit(ids.agentDoneIpd)).kind,"ipdDone");
+    assert.equal((await visit(ids.agentDoneIpd)).performed_by,ids.agent);
+    await assert.rejects(save(input("", "ipdDone","2099-10-08",{appointmentStatus:"completed"})),/future appointment/);
+    await assert.rejects(save(input("", "opdBooked","2026-10-08",{appointmentStatus:"arrived"})),/Agents can only add/);
+    await assert.rejects(save(input("", "opdBooked","2026-10-08",{leadId:ids.unrelated,appointmentStatus:"completed"})),/Patient unavailable/);
+    await assert.rejects(save(input("", "opdBooked","2026-10-08",{appointmentId:ids.agentDoneOpd,appointmentStatus:"completed"})),/Agents can only add/);
     await assert.rejects(db.query("insert into public.crm_appointments (lead_id, kind, starts_on, additional_visit, assigned_profile_id, created_by) values ($1,'opdBooked','2026-10-09',true,$2,$2)", [ids.unrelated,ids.agent]),/row-level security/);
     await assert.rejects(db.query("insert into public.crm_appointments (lead_id, kind, starts_on, assigned_profile_id, created_by) values ($1,'opdBooked','2026-10-09',$2,$2)", [ids.sunil,ids.agent]),/row-level security/);
     await change(ids.opd2,"completed");
