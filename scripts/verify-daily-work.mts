@@ -19,6 +19,18 @@ class Query {
   gte(column: string, value: string) { this.predicates.push(row => row[column] !== null && (row[column] ?? "") >= value); return this; }
   lt(column: string, value: string) { this.predicates.push(row => row[column] !== null && (row[column] ?? "") < value); return this; }
   eq(column: string, value: string) { this.predicates.push(row => row[column] === value); return this; }
+  or(expression: string) {
+    const alternatives = expression.match(/and\([^)]*\)|[^,]+/g) ?? [];
+    this.predicates.push(row => alternatives.some(group => group.replace(/^and\(|\)$/g, "").split(",").every(condition => {
+      const [, column, operator, value] = condition.match(/^(\w+)\.(is|gte|lt)\.(.+)$/) ?? [];
+      const actual = row[column];
+      if (operator === "is") return value === "null" && actual == null;
+      if (operator === "gte") return actual != null && actual >= value;
+      if (operator === "lt") return actual != null && actual < value;
+      throw new Error(`Unexpected filter ${condition}`);
+    })));
+    return this;
+  }
   matches(row: Row) { return this.predicates.every(predicate => predicate(row)); }
 }
 const rows: Row[] = [
@@ -51,9 +63,12 @@ const bucketRows: Row[] = [
   { id: "today-touched", fresh_pending_since: "2026-10-11T18:40:00.000Z", workflow_bucket: "followup" },
   { id: "unassigned-today", assigned_to: "-", fresh_pending_since: "2026-10-11T18:40:00.000Z", workflow_bucket: "fresh" },
   { id: "unassigned-older", assigned_to: "-", fresh_pending_since: "2026-10-11T18:29:00.000Z", workflow_bucket: "fresh" },
+  { id: "legacy-assignment", assigned_fresh_since: "2026-10-11T18:30:00.000Z", created_at: "2026-10-09T12:00:00.000Z", workflow_bucket: "fresh" },
+  { id: "unassigned-created", created_at: "2026-10-11T20:00:00.000Z", workflow_bucket: "fresh" },
+  { id: "clock-precedence", assigned_fresh_since: "2026-10-11T18:30:00.000Z", fresh_pending_since: "2026-10-11T18:29:59.999Z", workflow_bucket: "fresh" },
 ];
-assert.deepEqual(bucketRows.filter(row => freshTodayFilter.matches(row)).map(row => row.id), ["today-exactly-midnight", "today-after-midnight", "unassigned-today"]);
-assert.deepEqual(bucketRows.filter(row => untouchedNewFilter.matches(row)).map(row => row.id), ["previous-day-last-millisecond", "older-untouched", "reassigned-but-old-intake", "unassigned-older"]);
+assert.deepEqual(bucketRows.filter(row => freshTodayFilter.matches(row)).map(row => row.id), ["today-exactly-midnight", "today-after-midnight", "unassigned-today", "legacy-assignment", "unassigned-created"]);
+assert.deepEqual(bucketRows.filter(row => untouchedNewFilter.matches(row)).map(row => row.id), ["previous-day-last-millisecond", "older-untouched", "reassigned-but-old-intake", "unassigned-older", "clock-precedence"]);
 assert.equal(leadWorkflowLabel({ workflow_bucket: "fresh", fresh_pending_since: "2026-10-11T18:31:00.000Z", assigned_to: "Agent A", status: "New" }, now), "Fresh");
 for (const status of ["Follow-Up", "DNP", "OPD Booked", "Dropped"]) {
   assert.equal(leadWorkflowLabel({ workflow_bucket: "fresh", fresh_pending_since: "2026-10-11T18:31:00.000Z", assigned_to: "Agent A", status }, now), "Fresh", `Today's untouched ${status} imports should retain the Fresh bucket`);
@@ -65,4 +80,8 @@ assert.equal(leadWorkflowLabel({ workflow_bucket: "followup", assigned_fresh_sin
 const statusFilters = parseLeadFilters({ work: "assigned", day: "2026-10-11", status: "OPD Booked" });
 const statusUrl = new URL(leadsHref(statusFilters), "https://crm.test");
 assert.deepEqual(parseLeadFilters(Object.fromEntries(statusUrl.searchParams)), statusFilters);
+const rangedFilters = parseLeadFilters({ dateField: "follow_up_date", dateFrom: "2026-12-01", dateTo: "2026-12-31", assigned: "Agent A" });
+assert.equal(hasLeadFilters(rangedFilters), true);
+assert.equal(parseLeadFilters({dateFrom: "2026-02-30"}).dateFrom, "");
+assert.deepEqual(parseLeadFilters(Object.fromEntries(new URL(leadsHref(rangedFilters), "https://crm.test").searchParams)), rangedFilters);
 console.log("✓ daily work: IST boundaries, assignment dates, New/Fresh buckets and filter round trips passed");

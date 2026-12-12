@@ -5,7 +5,7 @@ import {
   TREATMENT_LABELS,
   type StageKey,
 } from "./overview/analytics.ts";
-import { DAILY_WORK_LABELS, isDailyWorkKind, isWorkDate, type DailyWorkKind } from "../../lib/daily-work.ts";
+import { clinicDayBounds, DAILY_WORK_LABELS, isDailyWorkKind, isWorkDate, type DailyWorkKind } from "../../lib/daily-work.ts";
 import { leadStatusLabel } from "../../lib/lead-status.ts";
 
 // ---------------------------------------------------------------------------
@@ -80,11 +80,9 @@ export function ageBucketLabel(key: string): string {
   return ageBucketDefinition(key)?.label ?? "All time";
 }
 
-/** Whole days between two dates, ignoring the time of day (local calendar). */
+/** Whole clinic days between two instants, independent of browser/server timezone. */
 export function daysBetween(from: Date, to: Date): number {
-  const start = new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime();
-  const end = new Date(to.getFullYear(), to.getMonth(), to.getDate()).getTime();
-  return Math.round((end - start) / 86_400_000);
+  return (Date.parse(clinicDayBounds(to).from) - Date.parse(clinicDayBounds(from).from)) / 86_400_000;
 }
 
 /**
@@ -94,7 +92,7 @@ export function daysBetween(from: Date, to: Date): number {
 export function ageBucketFor(date: Date | null, today = new Date()): AgeBucketKey | null {
   if (!date) return null;
   const days = daysBetween(date, today);
-  if (days < 0) return "today"; // future-dated rows stay visible
+  if (days < 0) return null; // future rows are not members of today’s bucket
   const bucket = AGE_BUCKETS.find(
     (candidate) => days >= candidate.minDays && (candidate.maxDays === null || days <= candidate.maxDays),
   );
@@ -140,9 +138,13 @@ export function monthFilterLabel(key: string): string {
 export function monthWindow(key: string): AgeWindow | null {
   if (!isMonthFilterKey(key)) return null;
   const [year, month] = key.split("-").map(Number);
-  const from = new Date(year, month - 1, 1);
-  const to = new Date(year, month, 1);
-  return { fromIso: from.toISOString(), toIso: to.toISOString() };
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  const next = `${String(nextYear).padStart(4, "0")}-${String(nextMonth).padStart(2, "0")}`;
+  return {
+    fromIso: new Date(`${key.trim()}-01T00:00:00+05:30`).toISOString(),
+    toIso: new Date(`${next}-01T00:00:00+05:30`).toISOString(),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -165,11 +167,13 @@ export function parseLeadDateValue(value: Date | string | null | undefined): Dat
   const text = String(value ?? "").trim();
   if (!text || EMPTY_DATE_VALUES.has(text.toLowerCase())) return null;
 
-  const iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
-
+  const iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   const dmy = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (dmy) return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+  if (iso || dmy) {
+    const [, year, month, day] = iso ?? [dmy![0], dmy![3], dmy![2], dmy![1]];
+    const key = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+    return isWorkDate(key) ? new Date(`${key}T12:00:00+05:30`) : null;
+  }
 
   const parsed = new Date(text);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
@@ -234,6 +238,7 @@ export function shortLeadAge(value: Date | string | null | undefined, today = ne
 export interface LeadListFilters {
   dateFrom?: string;
   dateTo?: string;
+  dateField?: "lead_date" | "follow_up_date";
   work?: DailyWorkKind | "";
   day?: string;
   /** Free-text search (name / phone / treatment). */
@@ -286,6 +291,9 @@ export function isAppointmentFilterKey(value: string): value is Exclude<LeadList
 }
 
 export const EMPTY_LEAD_FILTERS: LeadListFilters = {
+  dateFrom: "",
+  dateTo: "",
+  dateField: undefined,
   work: "",
   day: "",
   q: "",
@@ -317,7 +325,12 @@ function firstValue(value: string | string[] | undefined): string {
 
 export function parseLeadFilters(params: SearchParamsLike): LeadListFilters {
   const bucket = firstValue(params.bucket);
+  const dateFrom = firstValue(params.dateFrom);
+  const dateTo = firstValue(params.dateTo);
   return {
+    dateFrom: isWorkDate(dateFrom) ? dateFrom : "",
+    dateTo: isWorkDate(dateTo) ? dateTo : "",
+    dateField: firstValue(params.dateField) === "follow_up_date" ? "follow_up_date" : undefined,
     work: isDailyWorkKind(firstValue(params.work)) && isWorkDate(firstValue(params.day)) ? firstValue(params.work) as DailyWorkKind : "",
     day: isWorkDate(firstValue(params.day)) ? firstValue(params.day) : "",
     q: firstValue(params.q),
@@ -352,7 +365,7 @@ export function parseLeadFilters(params: SearchParamsLike): LeadListFilters {
 /** True when at least one drill-down filter is active (drives the summary bar). */
 export function hasLeadFilters(filters: LeadListFilters): boolean {
   return (
-    Boolean(filters.work) ||
+    Boolean(filters.work || filters.dateFrom || filters.dateTo) ||
     filters.q.length > 0 ||
     filters.name.length > 0 ||
     filters.disease.length > 0 ||
@@ -437,6 +450,7 @@ export function describeActiveFilters(filters: LeadListFilters): string[] {
   if (filters.treatment) chips.push(labels[filters.treatment] ?? prettifyFilterKey(filters.treatment));
   if (filters.age) chips.push(ageBucketLabel(filters.age));
   if (filters.month) chips.push(monthFilterLabel(filters.month));
+  if (filters.dateFrom || filters.dateTo) chips.push(`${filters.dateField === "follow_up_date" ? "Follow-up date" : "Lead date"}: ${filters.dateFrom || "…"} → ${filters.dateTo || "…"}`);
   if (filters.city) chips.push(filters.city);
   if (filters.source) chips.push(filters.source);
   if (filters.assigned) chips.push(filters.assigned);
@@ -469,24 +483,15 @@ export interface AgeWindow {
   toIso: string | null;
 }
 
-/**
- * The `created_at` range that matches one age bucket, computed on the SERVER in
- * the server's local calendar (the same whole-day maths `ageBucketFor` does in
- * the browser). Both bounds are instants, so timezone skew only matters for the
- * few hours either side of a bucket boundary.
- */
+/** Exclusive created-at window using the same India clinic clock as the row labels. */
 export function ageBucketWindow(key: string, today = new Date()): AgeWindow | null {
   const bucket = ageBucketDefinition(key);
   if (!bucket) return null;
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  // Exclusive upper bound: the earliest instant that is still `minDays` old.
-  const to = new Date(startOfToday);
-  to.setDate(to.getDate() - bucket.minDays + 1);
-  const from = new Date(startOfToday);
-  if (bucket.maxDays !== null) from.setDate(from.getDate() - bucket.maxDays);
+  const midnight = Date.parse(clinicDayBounds(today).from);
+  const dayMs = 86_400_000;
   return {
-    fromIso: bucket.maxDays === null ? null : from.toISOString(),
-    toIso: to.toISOString(),
+    fromIso: bucket.maxDays === null ? null : new Date(midnight - bucket.maxDays * dayMs).toISOString(),
+    toIso: new Date(midnight + (1 - bucket.minDays) * dayMs).toISOString(),
   };
 }
 

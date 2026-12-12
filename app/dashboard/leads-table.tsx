@@ -209,19 +209,7 @@ function sourceBadgeClass(source: string): string {
   return "border-slate-200 bg-slate-100 text-slate-600";
 }
 
-// DD/MM/YYYY -> YYYY-MM-DD so dates compare chronologically instead of alphabetically.
-type DateFilterField = "lead_date" | "follow_up_date";
-
-function buildDateFilter(dateField: DateFilterField, from: string, to: string) {
-  const fromIso = from ? `${from}T00:00:00.000Z` : "";
-  const toIso = to ? `${to}T23:59:59.999Z` : "";
-  if (!fromIso && !toIso) return null;
-  return {
-    dateField,
-    fromIso,
-    toIso,
-  };
-}
+type DateFilterField = NonNullable<LeadListFilters["dateField"]>;
 
 function hashSelectionScope(scope: string): string {
   let hash = 2166136261;
@@ -391,6 +379,7 @@ function drillDownChips(filters: LeadListFilters): {
   if (filters.month) {
     chips.push({ key: "month", label: monthFilterLabel(filters.month), next: { month: "" } });
   }
+  if (filters.dateFrom || filters.dateTo) chips.push({ key: "date", label: `${filters.dateField === "follow_up_date" ? "Follow-up date" : "Lead date"}: ${filters.dateFrom || "…"} → ${filters.dateTo || "…"}`, next: { dateField: undefined, dateFrom: "", dateTo: "" } });
   if (filters.city) chips.push({ key: "city", label: filters.city, next: { city: "" } });
   if (filters.source) chips.push({ key: "source", label: filters.source, next: { source: "" } });
   if (filters.assigned) chips.push({ key: "assigned", label: filters.assigned, next: { assigned: "" } });
@@ -455,6 +444,7 @@ export function LeadsTable({
   viewerId = "",
   filters = EMPTY_LEAD_FILTERS,
   initialOpenLeadId = "",
+  initialOpenLead = null,
   initialFocusedLead = null,
   workflowNow,
 }: {
@@ -473,6 +463,7 @@ export function LeadsTable({
   // They travel with EVERY server call so paging/export stays filtered.
   filters?: LeadListFilters;
   initialOpenLeadId?: string;
+  initialOpenLead?: Lead | null;
   initialFocusedLead?: Lead | null;
   /** Server render timestamp keeps New/Fresh labels hydration-stable. */
   workflowNow: string;
@@ -638,7 +629,7 @@ export function LeadsTable({
   const [assignmentBatchTargets, setAssignmentBatchTargets] = useState<Record<string, string>>({});
   const [assignmentBatchAction, setAssignmentBatchAction] = useState<{ batch: LeadAssignmentBatch; kind: "delete" | "transfer" } | null>(null);
   const [isAssignmentBatchActionPending, setIsAssignmentBatchActionPending] = useState(false);
-  const [selectedSource, setSelectedSource] = useState("all");
+  const selectedSource = filters.source || "all";
   // Search/status seeded from the URL drill-down so paging and debounced typing
   // never drop the filter the admin arrived with.
   const [searchTerm, setSearchTerm] = useState(filters.q);
@@ -654,9 +645,9 @@ export function LeadsTable({
   );
   const [activeStatusFilter, setActiveStatusFilter] = useState(filters.status);
   const [isExporting, setIsExporting] = useState(false);
-  const [dateField, setDateField] = useState<DateFilterField>("lead_date");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [dateField, setDateField] = useState<DateFilterField>(filters.dateField ?? "lead_date");
+  const [dateFrom, setDateFrom] = useState(filters.dateFrom ?? "");
+  const [dateTo, setDateTo] = useState(filters.dateTo ?? "");
   const [isDatePopoverOpen, setIsDatePopoverOpen] = useState(false);
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: "asc" | "desc" } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -675,9 +666,6 @@ export function LeadsTable({
     activeSearch,
     activeStatusFilter,
     selectedSource,
-    dateField,
-    dateFrom,
-    dateTo,
   }));
   const skipSelectionPersistRef = useRef(false);
 
@@ -823,7 +811,7 @@ export function LeadsTable({
   // filter/edit still offers whatever values leads actually carry.
   const statuses = LEAD_STATUS_OPTIONS;
   const masterSourceOptions = Array.from(
-    new Set([...masterData.lists.sources, ...sourceOptions]),
+    new Set([...masterData.lists.sources, ...sourceOptions, ...(filters.source ? [filters.source] : [])]),
   );
   // "The database has nothing to show" — as opposed to "your filters hide it".
   // Drives the empty state so an empty pipeline never reads as a broken page.
@@ -833,64 +821,23 @@ export function LeadsTable({
     !activeSearch.trim() &&
     !activeStatusFilter.trim() &&
     !hasLeadFilters(filters);
-  // Memoized so its identity is stable per filter change (used as a dependency
-  // of the filtered/sorted pipelines below — avoids re-filtering on unrelated
-  // re-renders like search-input keystrokes).
-  const dateFilter = useMemo(
-    () => buildDateFilter(dateField, dateFrom, dateTo),
-    [dateField, dateFrom, dateTo],
-  );
-  const hasActiveFilters =
-    activeSearch.length > 0 ||
-    activeStatusFilter.length > 0 ||
-    selectedSource !== "all" ||
-    dateFilter !== null;
+  const hasAppliedDate = Boolean(filters.dateFrom || filters.dateTo);
+  const hasActiveFilters = Boolean(activeSearch || activeStatusFilter || filters.source || hasAppliedDate);
 
-  function resetFilters() {
-    setSearchTerm("");
-    setSelectedStatus("all");
-    setSelectedSource("all");
-    setDateField("lead_date");
-    setDateFrom("");
-    setDateTo("");
-    // Search/status hit the server, so clearing them must refetch page 1.
-    if (activeSearch || activeStatusFilter) {
-      setActiveSearch("");
-      setActiveStatusFilter("");
-      void fetchPage(1, "", "");
-    }
+  // Keep page totals, rows, and bulk selection on the same server filter.
+  function navigateTableScope(next: Partial<LeadListFilters>) {
+    router.push(`${leadsHref({
+      ...filters,
+      assigned: assignedTo.trim() || filters.assigned,
+      q: searchTerm.trim(),
+      status: activeStatusFilter,
+      ...next,
+    })}#lead-list`);
   }
 
-  // Chained layers: search (server-side) -> source -> date range (Lead Date or Follow-up Date) -> sorting.
-  // Memoized: filtering only reruns when the page data or one of the filters
-  // actually changes (not on every keystroke-driven re-render).
-  const filteredLeads = useMemo(() => leads.filter((lead) => {
-    // NOTE: search is applied SERVER-SIDE via activeSearch, so it matches leads
-    // on every page of the database. Only these remaining filters run on the
-    // rows currently loaded in the table.
-    if (selectedSource !== "all" && lead.source !== selectedSource) return false;
-
-    if (dateFilter) {
-      const rawDate = dateFilter.dateField === "follow_up_date" ? lead.follow_up_date : lead.lead_date;
-      if (!rawDate || rawDate === "-") return false;
-      const timestamp = new Date(parseLeadDateForSort(rawDate).replace("T", " ") || rawDate).getTime();
-      // Fallback: YYYY-MM-DD ya DD/MM/YYYY parse karne ki koshish, warna reject.
-      let ts = timestamp;
-      if (Number.isNaN(ts)) {
-        const dmy = rawDate.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-        if (dmy) {
-          ts = new Date(`${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}T00:00:00`).getTime();
-        } else {
-          ts = new Date(rawDate).getTime();
-        }
-      }
-      if (Number.isNaN(ts)) return false;
-      if (dateFilter.fromIso && ts < new Date(dateFilter.fromIso).getTime()) return false;
-      if (dateFilter.toIso && ts > new Date(dateFilter.toIso).getTime()) return false;
-    }
-
-    return true;
-  }), [leads, selectedSource, dateFilter]);
+  function resetFilters() {
+    navigateTableScope({ q: "", status: "", source: "", dateField: undefined, dateFrom: "", dateTo: "" });
+  }
 
   const activeFilterChips: { key: string; label: string; onRemove: () => void }[] = [];
   if (activeSearch) {
@@ -907,40 +854,22 @@ export function LeadsTable({
     });
   }
   if (activeStatusFilter) {
-    // This callback runs only when the user removes the chip, never during render.
-    // eslint-disable-next-line react-hooks/refs
     activeFilterChips.push({
       key: "status",
       label: `Status: ${activeStatusFilter}`,
       onRemove: () => {
-        setSelectedStatus("all");
-        setActiveStatusFilter("");
-        void fetchPage(1, activeSearch, "");
+        navigateTableScope({ status: "" });
       },
     });
   }
-  if (selectedSource !== "all") {
-    activeFilterChips.push({ key: "source", label: `Source: ${selectedSource}`, onRemove: () => setSelectedSource("all") });
-  }
-  if (dateFilter) {
-    activeFilterChips.push({
-      key: "date",
-      label: `${dateFilter.dateField === "follow_up_date" ? "Follow-Up" : "Lead"} Date: ${dateFrom || "…"} → ${dateTo || "…"}`,
-      onRemove: () => {
-        setDateFrom("");
-        setDateTo("");
-      },
-    });
-  }
-
   // Layer 3: Clickable column sorting (memoized — sorting only reruns when the
   // filtered set or the sort config changes).
   const sortedLeads = useMemo(() => sortConfig
-    ? [...filteredLeads].sort((a, b) => {
+    ? [...leads].sort((a, b) => {
         const result = compareLeads(a, b, sortConfig.key);
         return sortConfig.direction === "asc" ? result : -result;
       })
-    : filteredLeads, [filteredLeads, sortConfig]);
+    : leads, [leads, sortConfig]);
 
   function toggleSort(key: string) {
     setSortConfig((current) =>
@@ -1008,6 +937,10 @@ export function LeadsTable({
   // Advanced status filter (server-side .eq chaining in Supabase).
   function handleStatusFilterSelect(value: string) {
     const next = value === "all" ? "" : value;
+    if (!next && filters.status) {
+      navigateTableScope({ status: "" });
+      return;
+    }
     setSelectedStatus(next || "all");
     setActiveStatusFilter(next);
     void fetchPage(1, activeSearch, next);
@@ -2195,7 +2128,7 @@ export function LeadsTable({
 
   useEffect(() => {
     if (!initialOpenLeadId || autoOpenedLeadIdRef.current === initialOpenLeadId) return;
-    const lead = leads.find((candidate) => candidate.id === initialOpenLeadId);
+    const lead = leads.find((candidate) => candidate.id === initialOpenLeadId) ?? initialOpenLead;
     if (!lead) return;
 
     // Defer opening until after the route's initial render to keep state changes
@@ -2205,7 +2138,7 @@ export function LeadsTable({
       void handleViewLead(lead);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [handleViewLead, initialOpenLeadId, leads]);
+  }, [handleViewLead, initialOpenLead, initialOpenLeadId, leads]);
 
   async function handleSaveLeadEdits() {
     if (!selectedLead) return;
@@ -2592,7 +2525,7 @@ export function LeadsTable({
               </Select>
 
               {canSeeSource && (
-                <Select value={selectedSource} onValueChange={(value) => setSelectedSource(typeof value === "string" ? value : "all")}>
+                <Select value={selectedSource} onValueChange={(value) => navigateTableScope({ source: typeof value === "string" && value !== "all" ? value : "" })}>
                   <SelectTrigger className="w-44" aria-label="Filter by source"><SelectValue placeholder="All Sources" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Sources</SelectItem>
@@ -2607,14 +2540,14 @@ export function LeadsTable({
                   render={
                     <Button
                       type="button"
-                      variant={dateFilter ? "default" : "outline"}
+                      variant={hasAppliedDate ? "default" : "outline"}
                       size="sm"
                       className="gap-2"
                       aria-label="Filter by date"
                     >
                       <CalendarDays className="size-4" aria-hidden="true" />
-                      {dateFilter
-                        ? `${dateFilter.dateField === "follow_up_date" ? "Follow-Up" : "Lead"}: ${dateFrom || "start"} → ${dateTo || "end"}`
+                      {hasAppliedDate
+                        ? `${filters.dateField === "follow_up_date" ? "Follow-Up" : "Lead"}: ${filters.dateFrom || "start"} → ${filters.dateTo || "end"}`
                         : "Date Filter"}
                     </Button>
                   }
@@ -2625,7 +2558,7 @@ export function LeadsTable({
                     <Select value={dateField} onValueChange={(value) => setDateField(value === "follow_up_date" ? "follow_up_date" : "lead_date")}>
                       <SelectTrigger id="date-filter-field" className="w-full"><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="lead_date">Lead Date (added on)</SelectItem>
+                        <SelectItem value="lead_date">Lead Date</SelectItem>
                         <SelectItem value="follow_up_date">Follow-Up Date</SelectItem>
                       </SelectContent>
                     </Select>
@@ -2642,11 +2575,11 @@ export function LeadsTable({
                   </div>
                   <p className="text-xs text-slate-500">Tip: Set From and To to the same date to filter for a specific day.</p>
                   <div className="flex justify-between gap-2">
-                    <Button type="button" variant="ghost" size="sm" onClick={() => { setDateFrom(""); setDateTo(""); }}>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => { setDateFrom(""); setDateTo(""); setIsDatePopoverOpen(false); navigateTableScope({ dateField: undefined, dateFrom: "", dateTo: "" }); }}>
                       Clear dates
                     </Button>
-                    <Button type="button" size="sm" onClick={() => setIsDatePopoverOpen(false)}>
-                      Done
+                    <Button type="button" size="sm" disabled={Boolean(dateFrom && dateTo && dateFrom > dateTo)} onClick={() => { setIsDatePopoverOpen(false); navigateTableScope({ dateField, dateFrom, dateTo }); }}>
+                      Apply dates
                     </Button>
                   </div>
                 </PopoverContent>
@@ -2681,9 +2614,7 @@ export function LeadsTable({
                   </button>
                 ))}
                 <span className="text-xs text-slate-400">
-                  {activeSearch
-                    ? `${serverTotal.toLocaleString()} leads match the search`
-                    : `${filteredLeads.length} of ${serverTotal.toLocaleString()} leads match`}
+                  {`${serverTotal.toLocaleString()} matching leads`}
                 </span>
               </div>
             )}
@@ -2745,7 +2676,7 @@ export function LeadsTable({
                         <p className="mx-auto mt-1 max-w-xl text-xs text-slate-500">
                           {isPipelineEmpty
                             ? "No leads are stored in the database yet. Import your Excel/CSV sheet (or paste rows straight from Excel) and they appear here instantly."
-                            : `${serverTotal.toLocaleString()} leads exist in the pipeline, but the current search / filters hide all of them. Clear the filters to see them.`}
+                            : "No leads match the current search and filters."}
                         </p>
                         {isPipelineEmpty && canDelete && (
                           <p className="mx-auto mt-2 max-w-xl text-xs text-slate-400">
@@ -2808,7 +2739,7 @@ export function LeadsTable({
                       : workflowLabel === "Dropped"
                           ? "border-rose-200 bg-rose-50 text-rose-700"
                           : "border-slate-200 bg-slate-50 text-slate-600";
-                const ageLabel = isNew ? "Under 24 hours" : workflowLabel === "Fresh" ? "Untouched over 24 hours" : relativeLeadAge(lead.lead_date);
+                const ageLabel = isNew ? "Untouched from an earlier day" : workflowLabel === "Fresh" ? "Untouched today (IST)" : relativeLeadAge(lead.created_at, new Date(workflowNow));
                 const appointmentDate = monthlyAppointmentDateForLead(lead, filters.appointment);
                 const originalSourceStatus = lead.imported_status?.trim() || lead.intake_status?.trim() || "";
                 const treatment = treatmentCellData(lead);

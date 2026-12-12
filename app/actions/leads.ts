@@ -586,7 +586,7 @@ function applyLeadFilters<Q extends LeadFilterQuery<Q>>(query: Q, resolved: Reso
   if (resolved.name) filtered = filtered.ilike("name", `%${resolved.name}%`);
   if (resolved.disease) filtered = filtered.ilike("disease", `%${resolved.disease}%`);
   if (resolved.source) filtered = filtered.ilike("source", resolved.source);
-  if (resolved.assigned) filtered = filtered.eq("assigned_to", resolved.assigned);
+  if (resolved.assigned) filtered = filtered.ilike("assigned_to", escapeLikePattern(resolved.assigned));
   if (resolved.assignmentBatchId) filtered = filtered.eq("assignment_batch_id", resolved.assignmentBatchId);
   if (resolved.assignmentStatus === "assigned") {
     filtered = filtered.in("assigned_to", resolved.assignmentNames);
@@ -630,8 +630,9 @@ async function resolveLeadFilters(
     resolved.appointmentIds = ids;
     resolved.empty = ids.length === 0;
   }
-  if(isWorkDate(filters.dateFrom??""))resolved.orExpressions.push(`lead_day.gte.${filters.dateFrom}`);
-  if(isWorkDate(filters.dateTo??""))resolved.orExpressions.push(`lead_day.lte.${filters.dateTo}`);
+  const dayColumn = filters.dateField === "follow_up_date" ? "follow_up_day" : "lead_day";
+  if (isWorkDate(filters.dateFrom ?? "")) resolved.orExpressions.push(`${dayColumn}.gte.${filters.dateFrom}`);
+  if (isWorkDate(filters.dateTo ?? "")) resolved.orExpressions.push(`${dayColumn}.lte.${filters.dateTo}`);
   if (isDailyWorkKind(filters.work ?? "") && isWorkDate(filters.day ?? "")) {
     resolved.work = filters.work as DailyWorkKind;
     resolved.day = filters.day!;
@@ -777,10 +778,10 @@ export async function getLeadsPage(
     const searchFilter = buildLeadSearchFilter(search);
     let leadsQuery = supabase.from("leads").select(LEAD_SELECT_COLUMNS, { count: "exact" });
     if (profile.role === "employee") {
-      leadsQuery = leadsQuery.ilike("assigned_to", profile.name);
+      leadsQuery = leadsQuery.ilike("assigned_to", escapeLikePattern(profile.name));
     } else if (assignedTo.trim()) {
       // Admin drill-down: show only the selected employee's leads.
-      leadsQuery = leadsQuery.eq("assigned_to", assignedTo.trim());
+      leadsQuery = leadsQuery.ilike("assigned_to", escapeLikePattern(assignedTo.trim()));
     }
     if (searchFilter) {
       // Server-side search: a single .or() across name/phone/disease matches
@@ -2924,27 +2925,50 @@ export async function restoreLeadDeletionBackup(
     if (leadRows.length === 0) return { success: false, error: "That deletion has no stored rows." };
 
     let restored = 0;
+    function restoreFailure(error: string): ActionResult<{ restored: number }> {
+      if (restored > 0) revalidatePath("/dashboard");
+      return { success: false, error };
+    }
+
     for (let index = 0; index < leadRows.length; index += 200) {
-      const chunk = leadRows.slice(index, index + 200);
+      const chunk = leadRows.slice(index, index + 200).map((snapshot) => {
+        // Stored generated columns must be recomputed by PostgreSQL on insert.
+        const row = { ...snapshot };
+        delete row.follow_up_day;
+        delete row.lead_day;
+        delete row.treatment_key;
+        delete row.workflow_bucket;
+        // Keep a stored permanent number, but let older snapshots get a new one.
+        if (row.lead_sequence_id == null) delete row.lead_sequence_id;
+        return row;
+      });
       const { data: inserted, error: insertError } = await supabase
         .from("leads")
-        .upsert(chunk, { onConflict: "id", ignoreDuplicates: true })
+        .upsert(chunk, { onConflict: "id", ignoreDuplicates: true, defaultToNull: false })
         .select("id");
-      if (insertError) return { success: false, error: insertError.message };
+      if (insertError) return restoreFailure(insertError.message);
       restored += inserted?.length ?? 0;
     }
 
     const activityRows = Array.isArray(backup.activity_rows) ? (backup.activity_rows as Record<string, unknown>[]) : [];
     for (let index = 0; index < activityRows.length; index += 200) {
-      await supabase
+      const { error: activityError } = await supabase
         .from("lead_activities")
         .upsert(activityRows.slice(index, index + 200), { onConflict: "id", ignoreDuplicates: true });
+      if (activityError) {
+        return restoreFailure("Lead activity could not be fully restored. Retry this backup to complete the restore.");
+      }
     }
 
-    await supabase
+    const { data: completed, error: completionError } = await supabase
       .from("lead_deletion_backups")
       .update({ restored_at: new Date().toISOString() })
-      .eq("id", backupId);
+      .eq("id", backupId)
+      .select("id")
+      .maybeSingle();
+    if (completionError || !completed) {
+      return restoreFailure("Restore completion could not be confirmed. Retry this backup to verify it.");
+    }
 
     revalidatePath("/dashboard");
     return { success: true, data: { restored } };

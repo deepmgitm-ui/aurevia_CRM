@@ -190,7 +190,7 @@ assert.equal(stageForStatus("Wrong Number"), "lost", "Wrong Number follows the s
 // ---------------------------------------------------------------------------
 // 4. Age windows: bounded single/open day ranges computed server-side.
 // ---------------------------------------------------------------------------
-const reference = new Date(2026, 8, 28, 13, 45); // 28 Sep 2026, afternoon
+const reference = new Date("2026-09-28T13:45:00+05:30"); // 28 Sep 2026, clinic afternoon
 assert.deepEqual(
   AGE_BUCKETS.map((bucket) => bucket.key),
   ["today", "yesterday", "d2", "d3", "d4", "d5", "d6", "d7", "w1", "w2", "w3", "older"],
@@ -213,7 +213,7 @@ assert.equal(ageBucketLabel("weird"), "All time");
 // own named bucket, which is what "1 day, then 2,3,4,5,6,7, then 1 week, 2 weeks"
 // asks for.
 for (let days = 0; days <= 27; days++) {
-  const date = new Date(2026, 8, 28 - days);
+  const date = new Date(reference.getTime() - days * 86400000);
   const bucket = ageBucketFor(date, reference);
   assert.ok(bucket, `${days} days ago must fall in a bucket`);
   if (days >= 1 && days <= 7) {
@@ -224,27 +224,27 @@ for (let days = 0; days <= 27; days++) {
   if (days >= 21 && days <= 27) assert.equal(bucket, "w3", `${days} days ago is 3 weeks`);
 }
 assert.equal(
-  ageBucketFor(new Date(2026, 7, 31), reference),
+  ageBucketFor(new Date("2026-08-31T12:00:00+05:30"), reference),
   "older",
   "28 days ago is the open-ended bucket the month picker serves",
 );
-assert.equal(ageBucketFor(new Date(2026, 8, 1), reference), "w3", "27 days ago is still 3 weeks");
+assert.equal(ageBucketFor(new Date("2026-09-01T12:00:00+05:30"), reference), "w3", "27 days ago is still 3 weeks");
 
 const todayWindow = ageBucketWindow("today", reference)!;
-assert.equal(todayWindow.fromIso, new Date(2026, 8, 28).toISOString());
-assert.equal(todayWindow.toIso, new Date(2026, 8, 29).toISOString());
+assert.equal(todayWindow.fromIso, new Date("2026-09-28T00:00:00+05:30").toISOString());
+assert.equal(todayWindow.toIso, new Date("2026-09-29T00:00:00+05:30").toISOString());
 
 const yesterdayWindow = ageBucketWindow("yesterday", reference)!;
-assert.equal(yesterdayWindow.fromIso, new Date(2026, 8, 27).toISOString());
-assert.equal(yesterdayWindow.toIso, new Date(2026, 8, 28).toISOString());
+assert.equal(yesterdayWindow.fromIso, new Date("2026-09-27T00:00:00+05:30").toISOString());
+assert.equal(yesterdayWindow.toIso, new Date("2026-09-28T00:00:00+05:30").toISOString());
 
 const weekWindow = ageBucketWindow("w1", reference)!;
-assert.equal(weekWindow.fromIso, new Date(2026, 8, 15).toISOString());
-assert.equal(weekWindow.toIso, new Date(2026, 8, 21).toISOString());
+assert.equal(weekWindow.fromIso, new Date("2026-09-15T00:00:00+05:30").toISOString());
+assert.equal(weekWindow.toIso, new Date("2026-09-21T00:00:00+05:30").toISOString());
 
 const sevenDayWindow = ageBucketWindow("d7", reference)!;
-assert.equal(sevenDayWindow.fromIso, new Date(2026, 8, 21).toISOString());
-assert.equal(sevenDayWindow.toIso, new Date(2026, 8, 22).toISOString());
+assert.equal(sevenDayWindow.fromIso, new Date("2026-09-21T00:00:00+05:30").toISOString());
+assert.equal(sevenDayWindow.toIso, new Date("2026-09-22T00:00:00+05:30").toISOString());
 
 const olderWindow = ageBucketWindow("older", reference)!;
 assert.equal(olderWindow.fromIso, null);
@@ -255,7 +255,7 @@ assert.equal(ageBucketWindow("weird", reference), null);
 // every lead age: a lead `ageBucketFor` puts in a bucket lies inside that
 // bucket's created_at window — otherwise chips and lists would disagree.
 for (let days = 0; days < 400; days++) {
-  const date = new Date(2026, 8, 28 - days);
+  const date = new Date(reference.getTime() - days * 86400000);
   const bucket = ageBucketFor(date, reference);
   assert.ok(bucket, `no bucket for ${days} days ago`);
   const window = ageBucketWindow(bucket!, reference)!;
@@ -286,8 +286,8 @@ assert.equal(monthFilterLabel("junk"), "All time", "junk never renders as a mont
 
 // February: the window must end on the 1st of March, never a guessed "31 days".
 const feb = monthWindow("2026-02")!;
-assert.equal(feb.fromIso, new Date(2026, 1, 1).toISOString(), "Feb starts on the 1st");
-assert.equal(feb.toIso, new Date(2026, 2, 1).toISOString(), "Feb ends where March begins");
+assert.equal(feb.fromIso, new Date("2026-02-01T00:00:00+05:30").toISOString(), "Feb starts on the 1st");
+assert.equal(feb.toIso, new Date("2026-03-01T00:00:00+05:30").toISOString(), "Feb ends where March begins");
 assert.equal(monthWindow("2026-13"), null, "an impossible month yields no window");
 assert.equal(monthWindow("nope"), null, "junk yields no window");
 
@@ -378,3 +378,8 @@ for (const key of boardStages) {
   );
 }
 console.log(`  board round trip: ${boardStages.map((key) => `${key}→"${STAGE_TARGET_STATUS[key]}"→${key}`).join("  ")}`);
+
+assert.equal(ageBucketFor(new Date("2026-09-28T18:29:59.999Z"), reference), "today");
+assert.equal(ageBucketFor(new Date("2026-09-28T18:30:00.000Z"), reference), null);
+assert.equal(relativeLeadAge("2026-09-27T20:00:00Z", reference), "Added today");
+assert.equal(relativeLeadAge("31/02/2026", reference), null);
