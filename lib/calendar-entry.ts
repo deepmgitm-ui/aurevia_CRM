@@ -6,6 +6,13 @@ export const CALENDAR_ENTRY_TYPES = {
   ipdDone: { column: "ipd_done_date", status: "IPD Done", label: "IPD / Surgery" },
 } as const;
 export type CalendarEntryKind = keyof typeof CALENDAR_ENTRY_TYPES;
+export const REPEAT_VISIT_TYPES = {
+  opdBooked: { label: "OPD Booked", kind: "opdBooked", status: "booked" },
+  opdDone: { label: "OPD Done", kind: "opdBooked", status: "completed" },
+  ipdBooked: { label: "IPD Booked", kind: "ipdDone", status: "booked" },
+  ipdDone: { label: "IPD Done", kind: "ipdDone", status: "completed" },
+} as const;
+export type RepeatVisitType = keyof typeof REPEAT_VISIT_TYPES;
 export interface CalendarEntryInput {
   mode: "new" | "existing";
   leadId?: string;
