@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getViewer } from "@/app/actions/leads";
+import { getCampaignAssignmentSetup } from "@/app/actions/campaign-assignment";
+import { CampaignAgentRouting } from "./campaign-agent-routing";
 import { createClient } from "@/lib/supabase/server";
 import {
   fetchConnectedMetaCampaigns,
@@ -31,11 +33,15 @@ export default async function MarketingPage({ searchParams }: {
   if (campaignId) leadsQuery = leadsQuery.eq("meta_campaign_id", campaignId);
   if (unmatched) leadsQuery = leadsQuery.is("meta_campaign_id", null);
   const serverConfigured = hasMetaSystemConnection();
-  const [live, leadResult, subscribed] = await Promise.all([
+  const [live, leadResult, subscribed, routingSetup] = await Promise.all([
     fetchConnectedMetaCampaigns(),
     leadsQuery.order("created_at", { ascending: false }).order("id").range((pageNumber - 1) * PAGE_SIZE, pageNumber * PAGE_SIZE - 1),
     serverConfigured ? getAureviaMetaLeadSubscription().catch(() => null) : Promise.resolve(null),
+    getCampaignAssignmentSetup(false),
   ]);
+  const campaignRules = routingSetup.success
+    ? new Map(routingSetup.data.routes.filter((rule) => rule.campaignId && !rule.formId).map((rule) => [rule.campaignId, rule]))
+    : new Map();
   const campaigns = [...live.campaigns].sort((a, b) =>
     Number(b.status === "ACTIVE") - Number(a.status === "ACTIVE") || a.name.localeCompare(b.name));
   const activeCount = campaigns.filter((campaign) => campaign.status === "ACTIVE").length;
@@ -60,14 +66,24 @@ export default async function MarketingPage({ searchParams }: {
         {campaigns.length > 0 && <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{activeCount} active · {campaigns.length} total</p>}
         {campaigns.length === 0 ? <p className="mt-3 text-sm text-slate-500">No live campaign list is available.</p> : (
           <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {campaigns.map((campaign) => <li key={campaign.id}>
+            {campaigns.map((campaign) => {
+              const rule = campaignRules.get(campaign.id);
+              return <li key={campaign.id}>
               <Link prefetch={false} aria-current={campaign.id === campaignId ? "page" : undefined} className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm hover:border-blue-500 dark:border-slate-800 aria-[current=page]:border-blue-600" href={`/dashboard/marketing?campaign=${campaign.id}`}>
-                <span className="min-w-0 break-words font-semibold">{campaign.name}</span>
+                <span className="min-w-0 break-words font-semibold">
+                  {campaign.name}
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-400">
+                    {!routingSetup.success ? "Assignment unavailable" : rule
+                      ? `${rule.assignmentMode === "manual" ? "Manual" : rule.isActive ? "Auto" : "Paused"}: ${rule.targetNames.join(", ")}`
+                      : "No agent rule"}
+                  </span>
+                </span>
                 <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${campaign.status === "ACTIVE" ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}>
                   {campaign.status === "ACTIVE" ? "Active" : campaign.status === "PAUSED" ? "Paused" : campaign.status ?? "Unknown"}
                 </span>
               </Link>
-            </li>)}
+            </li>;
+            })}
           </ul>
         )}
         <div className="mt-3 flex flex-wrap gap-3 text-sm">
@@ -75,6 +91,16 @@ export default async function MarketingPage({ searchParams }: {
           <Link className="underline" href="/dashboard/marketing?campaign=unmatched" prefetch={false}>Unmatched</Link>
         </div>
       </section>
+      {selectedCampaign && routingSetup.success && (
+        <CampaignAgentRouting
+          key={`${selectedCampaign.id}:${campaignRules.get(selectedCampaign.id)?.updatedAt ?? "new"}`}
+          campaign={selectedCampaign}
+          agents={routingSetup.data.employees}
+          route={campaignRules.get(selectedCampaign.id)}
+          canEdit={viewer.data.role === "admin"}
+        />
+      )}
+      {selectedCampaign && !routingSetup.success && <p role="alert" className={panel}>{routingSetup.error}</p>}
       {selectedCampaign && (
         <section className={panel}>
           <h2 className="font-semibold">Ad sets and ads</h2>
