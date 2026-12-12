@@ -144,7 +144,7 @@ export default async function MarketingPage({ searchParams }: {
             <a className="text-blue-700 underline dark:text-blue-300" href={`${META_PRODUCTION_ORIGIN}/dashboard/marketing`}>Open the Render CRM to connect Meta</a>
           )}
         </div>
-        {params.meta === "error" && <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">Meta could not complete the connection. Check the system user's Page permissions and Meta app settings before retrying.</p>}
+        {params.meta === "error" && <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">Meta could not complete the connection. Check the system user&apos;s Page permissions and Meta app settings before retrying.</p>}
         {params.meta === "connected" && <p role="status" className="mt-3 text-sm">Meta accepted the subscription. Send a test lead to verify delivery.</p>}
         {live.error && <p role="alert" className="mt-3 text-sm text-amber-800 dark:text-amber-200">{live.error}</p>}
       </section>
