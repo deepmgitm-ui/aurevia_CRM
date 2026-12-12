@@ -33,7 +33,7 @@ export interface MetaCsvLead extends LeadWorkflowFields {
   meta_campaign_name: string | null;
 }
 
-function csvCell(value: string | number | null | undefined): string {
+export function metaCsvCell(value: string | number | null | undefined): string {
   let text = String(value ?? "");
   // Quote every value; prevent spreadsheet formula evaluation even with leading whitespace.
   if (typeof value === "string" && /^(?:[\t\r\n]|\s*[=+\-@＝＋－＠])/.test(text)) text = "'" + text;
@@ -46,7 +46,7 @@ const HEADERS = [
 
 export function renderMetaDailyCsv(rows: MetaCsvLead[], now: Date): string {
   const sorted = [...rows].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id));
-  const lines = [HEADERS.map(csvCell).join(",")];
+  const lines = [HEADERS.map(metaCsvCell).join(",")];
   for (const row of sorted) {
     const received = new Date(row.created_at);
     lines.push([
@@ -57,7 +57,7 @@ export function renderMetaDailyCsv(rows: MetaCsvLead[], now: Date): string {
       row.assigned_to && row.assigned_to !== "-" ? row.assigned_to : "Unassigned",
       leadWorkflowLabel(row, now),
       Number.isFinite(received.getTime()) ? metaCsvToday(received) + " " + INDIA_TIME.format(received) : "",
-    ].map(csvCell).join(","));
+    ].map(metaCsvCell).join(","));
   }
   return "\uFEFF" + lines.join("\r\n") + "\r\n";
 }

@@ -91,6 +91,9 @@ export default async function MarketingPage({ searchParams }: {
         <div className="mt-3 flex flex-wrap gap-3 text-sm">
           <Link className="underline" href="/dashboard/marketing" prefetch={false}>All Meta leads</Link>
           <Link className="underline" href="/dashboard/marketing?campaign=unmatched" prefetch={false}>Unmatched</Link>
+          <Link className="font-medium text-blue-700 underline dark:text-blue-300"
+            href={"/dashboard/marketing/agent-report" + (campaignId || unmatched ? "?" + new URLSearchParams({ campaign: campaignId ?? "unmatched" }) : "")}
+            prefetch={false}>Campaign agent report</Link>
         </div>
       </section>
       {selectedCampaign && routingSetup.success && (

@@ -151,18 +151,18 @@ export async function saveCampaignAssignmentRule(input: {
     }
 
     const nameKey = campaignName.toLowerCase();
-    let nextTargetIndex = 0;
     if (input.id) {
       const { data: previous, error: previousError } = await viewer.supabase
         .from("crm_campaign_assignment_rules")
-        .select("target_profile_ids, next_target_index, is_active")
+        .select("target_profile_ids")
         .eq("id", input.id)
         .single();
       if (previousError || !previous) return { success: false, error: "This campaign route no longer exists. Refresh and try again." };
       const previousIds = Array.isArray(previous.target_profile_ids) ? previous.target_profile_ids : [];
-      if (previousIds.length === targetProfileIds.length && previousIds.every((id, index) => id === targetProfileIds[index])) {
-        nextTargetIndex = Number(previous.next_target_index) || 0;
-      }
+      const membershipChanged = previousIds.length !== targetProfileIds.length ||
+        previousIds.some((id) => !targetProfileIds.includes(id));
+      // An arriving lead can advance the turn after our read. A routine save
+      // must not overwrite that turn, or undo a concurrent pause/resume.
       const { error } = await viewer.supabase
         .from("crm_campaign_assignment_rules")
         .update({
@@ -170,10 +170,8 @@ export async function saveCampaignAssignmentRule(input: {
           campaign_name: campaignName,
           campaign_name_key: nameKey,
           form_id: formId,
-          target_profile_ids: targetProfileIds,
+          ...(membershipChanged ? { target_profile_ids: targetProfileIds, next_target_index: 0 } : {}),
           assignment_mode: assignmentMode,
-          next_target_index: nextTargetIndex,
-          is_active: previous.is_active,
           updated_at: new Date().toISOString(),
         })
         .eq("id", input.id);
