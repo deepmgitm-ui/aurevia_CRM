@@ -593,7 +593,7 @@ export function LeadDetailDrawer({
                       <AppointmentDatePicker value={current} label={field.label} hint={field.hint} disabled={saving}
                         onChange={(value) => void handleAppointmentSave(value)} />
                       {current && <AddRepeatVisit key={lead.id + field.column} leadId={lead.id}
-                        kind={field.kind === "ipdDone" ? "ipdDone" : "opdBooked"} disabled={saving} />}
+                        initialType={field.kind === "ipdDone" ? "ipdBooked" : "opdBooked"} disabled={saving} />}
                     </div>;
                   })()}
                 </div>

@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { getLeadsPage, getViewer } from "@/app/actions/leads";
+import { clinicDate } from "@/lib/attendance";
 import { isWorkDate } from "@/lib/daily-work";
 import { createClient } from "@/lib/supabase/server";
-import { shouldSyncLeadStatus, validateCalendarEntry, type CalendarEntryInput } from "@/lib/calendar-entry";
+import { REPEAT_VISIT_TYPES, shouldSyncLeadStatus, validateCalendarEntry, type CalendarEntryInput, type RepeatVisitType } from "@/lib/calendar-entry";
 import type { CalendarResult } from "./actions";
 
 export interface CalendarEditorLead {
@@ -63,22 +64,31 @@ export async function saveCalendarEntry(input: CalendarEntryInput): Promise<Cale
 
 
 export async function bookRepeatVisit(input: {
-  leadId: string; kind: "opdBooked" | "ipdDone"; date: string; requestId: string;
+  leadId: string; visitType: RepeatVisitType; date: string; requestId: string;
 }): Promise<CalendarResult<null>> {
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!input || !uuid.test(input.leadId) || !uuid.test(input.requestId) ||
-      !["opdBooked", "ipdDone"].includes(input.kind) || !isWorkDate(input.date)) {
+      !isWorkDate(input.date)) {
     return { success: false, error: "Choose a valid appointment date." };
+  }
+  if (typeof input.visitType !== "string" || !Object.hasOwn(REPEAT_VISIT_TYPES, input.visitType)) {
+    return { success: false, error: "Choose an appointment type." };
+  }
+  const visit = REPEAT_VISIT_TYPES[input.visitType];
+  const futureCompletion = "An appointment marked Done must be today or earlier (IST).";
+  if (visit.status === "completed" && input.date > clinicDate()) {
+    return { success: false, error: futureCompletion };
   }
   try {
     const supabase = await createClient();
     // The invoker RPC checks the signed-in role and assigned lead, including
     // when this action is called directly rather than through the Leads UI.
     const { error } = await supabase.rpc("crm_save_additional_appointment", { p: {
-      leadId: input.leadId, requestId: input.requestId, kind: input.kind,
-      date: input.date, appointmentStatus: "booked",
+      leadId: input.leadId, requestId: input.requestId, kind: visit.kind,
+      date: input.date, appointmentStatus: visit.status,
     } });
     if (error) {
+      if (/future appointment cannot be completed/i.test(error.message)) return { success: false, error: futureCompletion };
       return { success: false, error: /patient unavailable/i.test(error.message)
         ? "This lead is no longer available to you."
         : "Could not save the date. Check your access and try again." };
