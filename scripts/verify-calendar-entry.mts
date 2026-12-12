@@ -28,6 +28,8 @@ assert.ok(validateCalendarEntry({ ...entry, kind: "__proto__" as CalendarEntryIn
 assert.ok(validateCalendarEntry({ ...entry, name: " " }));
 assert.ok(validateCalendarEntry({ ...entry, phone: "123" }));
 assert.ok(validateCalendarEntry({ ...entry, mode: "existing" }));
+assert.ok(validateCalendarEntry({ ...entry, additionalVisit: true }));
+assert.equal(validateCalendarEntry({ ...entry, mode: "existing", additionalVisit: true, leadId: "00000000-0000-4000-8000-000000000001", expectedUpdatedAt: "2026-10-11T00:00:00Z" }), null);
 assert.equal(validateCalendarEntry({ ...entry, mode: "existing", leadId: "00000000-0000-4000-8000-000000000001", expectedUpdatedAt: "2026-10-11T00:00:00Z" }), null);
 assert.deepEqual(calendarAgendaWindow("2026-10-11"), { pastStart: "2026-07-13", upcomingEnd: "2027-01-08" });
 assert.deepEqual(calendarAgendaWindow("2028-03-01"), { pastStart: "2027-12-02", upcomingEnd: "2028-05-29" });

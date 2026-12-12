@@ -80,20 +80,23 @@ export function appointmentForStatus(status: string): AppointmentField | null {
   return APPOINTMENT_BY_STATUS[value] ?? null;
 }
 
-/** Pick one calendar row per lead, using the lead's current status and date field. */
-export function selectCurrentStatusAppointments<
-  T extends {
-    lead: { id: string; status: string };
-    kind: AppointmentKind;
-    status: string;
-    legacy_column: string | null;
-    updated_at: string;
-    starts_on: string;
-    id: string;
-  },
->(rows: T[]): T[] {
+interface CalendarRow {
+  lead: { id: string; status: string };
+  kind: AppointmentKind;
+  status: string;
+  legacy_column: string | null;
+  updated_at: string;
+  starts_on: string;
+  starts_at?: string | null;
+  id: string;
+  additional_visit?: boolean;
+}
+
+/** Pick one legacy calendar row per lead using its current status and date field. */
+export function selectCurrentStatusAppointments<T extends CalendarRow>(rows: T[]): T[] {
   const grouped = new Map<string, T[]>();
   for (const row of rows) {
+    if (row.additional_visit) continue;
     const group = grouped.get(row.lead.id) ?? [];
     group.push(row);
     grouped.set(row.lead.id, group);
@@ -121,6 +124,30 @@ export function selectCurrentStatusAppointments<
     if (candidates[0]) current.push(candidates[0]);
   }
   return current;
+}
+
+/** Include explicit repeats, but never mistake detached legacy rows for repeats. */
+export function selectCalendarAppointments<T extends CalendarRow>(rows: T[]) {
+  const current = selectCurrentStatusAppointments(rows);
+  const visible = [...current, ...rows.filter((row) => row.additional_visit)]
+    .sort((a, b) => a.starts_on.localeCompare(b.starts_on) ||
+      (a.starts_at ?? "").localeCompare(b.starts_at ?? "") || a.id.localeCompare(b.id));
+  return { current, visible };
+}
+
+/** Count dated, non-cancelled visits and distinct patients in the same view. */
+export function summarizeCalendarVisits(rows: readonly {
+  dateSource: string; leadId: string; kind: AppointmentKind; appointmentStatus: string;
+}[]) {
+  const visits = rows.filter((row) =>
+    row.dateSource === "appointment" && !["cancelled", "no_show"].includes(row.appointmentStatus),
+  );
+  return {
+    visits: visits.length,
+    patients: new Set(visits.map((row) => row.leadId)).size,
+    opdPatients: new Set(visits.filter((row) => row.kind !== "ipdDone").map((row) => row.leadId)).size,
+    ipdPatients: new Set(visits.filter((row) => row.kind === "ipdDone").map((row) => row.leadId)).size,
+  };
 }
 
 /**

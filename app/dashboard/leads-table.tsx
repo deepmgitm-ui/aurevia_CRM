@@ -89,6 +89,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
+import { AddRepeatVisit } from "./calendar/add-repeat-visit";
 import { AppointmentDatePicker } from "./calendar/appointment-date-picker";
 import { celebrateLeadWin } from "./celebrate";
 import { clinicDayBounds, DAILY_WORK_LABELS, leadWorkflowLabel } from "@/lib/daily-work";
@@ -1413,6 +1414,8 @@ export function LeadsTable({
           disabled={savingLeadIds.has(lead.id)}
           onChange={(value) => void save(value)}
         />
+        {current && <AddRepeatVisit key={lead.id + column} leadId={lead.id}
+          kind={field.kind === "ipdDone" ? "ipdDone" : "opdBooked"} disabled={savingLeadIds.has(lead.id)} />}
       </div>
     );
   }

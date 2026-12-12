@@ -34,6 +34,7 @@ import { CALL_OUTCOMES } from "@/lib/calls";
 import { relativeLeadAge } from "./lead-filters";
 import { LEAD_STATUS_OPTIONS, canonicalLeadStatus, leadStatusLabel } from "@/lib/lead-status";
 import { appointmentForStatus, normaliseAppointmentDate } from "@/lib/appointments";
+import { AddRepeatVisit } from "./calendar/add-repeat-visit";
 import { AppointmentDatePicker } from "./calendar/appointment-date-picker";
 
 export type LeadDetailTab = "info" | "activity" | "call";
@@ -586,7 +587,14 @@ export function LeadDetailDrawer({
                   </div>
                   {appointmentForStatus(lead.status) && (() => {
                     const field = appointmentForStatus(lead.status)!;
-                    return <div className="col-span-2"><Label>{field.label}</Label><AppointmentDatePicker value={normaliseAppointmentDate(lead[field.column])} label={field.label} hint={field.hint} disabled={saving} onChange={(value) => void handleAppointmentSave(value)} /></div>;
+                    const current = normaliseAppointmentDate(lead[field.column]);
+                    return <div className="col-span-2">
+                      <Label>{field.label}</Label>
+                      <AppointmentDatePicker value={current} label={field.label} hint={field.hint} disabled={saving}
+                        onChange={(value) => void handleAppointmentSave(value)} />
+                      {current && <AddRepeatVisit key={lead.id + field.column} leadId={lead.id}
+                        kind={field.kind === "ipdDone" ? "ipdDone" : "opdBooked"} disabled={saving} />}
+                    </div>;
                   })()}
                 </div>
 

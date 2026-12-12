@@ -13,6 +13,8 @@ import {
   appointmentForStatus,
   isAppointmentColumn,
   selectCurrentStatusAppointments,
+  selectCalendarAppointments,
+  summarizeCalendarVisits,
   isWonStatus,
   normaliseAppointmentDate,
 } from "../lib/appointments.ts";
@@ -50,7 +52,7 @@ assert.equal(
 //    including the non-surgical and dead-end statuses — must stay dateless, or
 //    the Leads row would sprout an irrelevant input.
 // ---------------------------------------------------------------------------
-for (const status of ["New", "Follow Up", "Contacted", "Consultation Booked", "Surgery Completed"]) {
+for (const status of ["New", "Follow Up", "Contacted", "Surgery Completed"]) {
   assert.equal(appointmentForStatus(status), null, `${status} has no appointment date`);
 }
 for (const status of ["Not Interested", "Budget Issue", "DNP", "Dropped", "Invalid Number"]) {
@@ -62,6 +64,7 @@ for (const status of ["Not Interested", "Budget Issue", "DNP", "Dropped", "Inval
 //    stays EXACT — a hand-typed "IPD done - Amit" gets no box rather than a
 //    wrong one, because guessing would write to the wrong column.
 // ---------------------------------------------------------------------------
+assert.equal(appointmentForStatus("Consultation Booked")?.column, "opd_booked_date", "the legacy consultation alias uses the OPD booking date");
 assert.equal(appointmentForStatus("opd booked")?.kind, "opdBooked", "lower case still matches");
 assert.equal(appointmentForStatus("  OPD Done  ")?.kind, "opdDone", "surrounding spaces still match");
 assert.equal(appointmentForStatus("IPD DONE")?.kind, "ipdDone", "all caps still matches");
@@ -72,7 +75,24 @@ const appointmentRows = [
   { id: "current-opd", kind: "opdBooked" as const, legacy_column: "opd_booked_date", updated_at: "2026-10-17T08:00:00Z", starts_on: "2026-10-18", lead: { id: "lead-2", status: "OPD Booked" } },
   { id: "stale-lead", kind: "opdBooked" as const, legacy_column: null, updated_at: "2026-10-17T08:00:00Z", starts_on: "2026-10-18", lead: { id: "lead-3", status: "New" } },
 ];
-assert.deepEqual(selectCurrentStatusAppointments(appointmentRows).map((row) => row.id).sort(), ["current-ipd", "current-opd"], "one current-status appointment per lead is shown; old unlinked visits and non-appointment statuses are hidden");
+assert.deepEqual(selectCurrentStatusAppointments(appointmentRows.map((row) => ({ ...row, status: "booked" }))).map((row) => row.id).sort(), ["current-ipd", "current-opd"], "one current-status appointment per lead is shown; old unlinked visits and non-appointment statuses are hidden");
+const sunilVisits = [
+  { ...appointmentRows[3], id: "first-opd", status: "booked", starts_on: "2026-10-01" },
+  { ...appointmentRows[3], id: "second-opd", status: "completed", starts_on: "2026-10-05", legacy_column: null, additional_visit: true },
+  { ...appointmentRows[2], id: "first-ipd", status: "booked", starts_on: "2026-10-11", additional_visit: true },
+  { ...appointmentRows[3], id: "second-ipd", kind: "ipdDone" as const, status: "confirmed", starts_on: "2026-10-12", additional_visit: true, legacy_column: null },
+  { ...appointmentRows[3], id: "detached", status: "completed", starts_on: "2026-10-13", legacy_column: null },
+];
+const shown = selectCalendarAppointments(sunilVisits).visible;
+assert.deepEqual(shown.map((row) => row.id), ["first-opd", "second-opd", "first-ipd", "second-ipd"]);
+const asVisit = (row: typeof shown[number]) => ({ dateSource: "appointment", kind: row.kind, leadId: row.lead.id, appointmentStatus: row.status });
+assert.deepEqual(summarizeCalendarVisits(shown.map(asVisit)), { visits: 4, patients: 1, opdPatients: 1, ipdPatients: 1 });
+assert.deepEqual(summarizeCalendarVisits([
+  ...shown.slice(0, 2).map(asVisit),
+  { ...asVisit(shown[0]), leadId: "cancelled", appointmentStatus: "cancelled" },
+  { ...asVisit(shown[0]), leadId: "no-show", appointmentStatus: "no_show" },
+  { ...asVisit(shown[0]), leadId: "undated", dateSource: "status-change" },
+]), { visits: 2, patients: 1, opdPatients: 1, ipdPatients: 0 });
 assert.equal(appointmentForStatus(""), null, "an empty status has no date");
 assert.equal(appointmentForStatus("   "), null, "whitespace is not a status");
 assert.equal(appointmentForStatus("OPD Booked extra"), null, "a near-miss is NOT matched");
@@ -99,11 +119,10 @@ assert.equal(isWonStatus("Surgery Scheduled"), false, "a scheduled surgery is no
 assert.equal(isWonStatus("IPD Booked"), false, "a booked IPD is not a win");
 
 // ---------------------------------------------------------------------------
-// 8. "Won" and "Lost" are gone from the picker; "Dropped" took over.
+// 8. "Won" is computed; existing workflow labels are not changed.
 // ---------------------------------------------------------------------------
 assert.ok(!MASTER_DATA_SEED.statuses.includes("Won"), "Won must not be selectable");
-assert.ok(!MASTER_DATA_SEED.statuses.includes("Lost"), "Lost must not be selectable");
-assert.ok(MASTER_DATA_SEED.statuses.includes("Dropped"), "Dropped replaces Lost in the picker");
+assert.ok(MASTER_DATA_SEED.statuses.includes("Lost"), "Lost remains a selectable workflow label");
 for (const status of ["OPD Booked", "OPD Done", "IPD Done"]) {
   assert.ok(MASTER_DATA_SEED.statuses.includes(status), `${status} stays selectable`);
 }
@@ -125,7 +144,7 @@ assert.equal(normaliseAppointmentDate("2026-13-01"), "", "an out-of-range month 
 console.log("✓ all appointment assertions passed");
 console.log("  columns:", APPOINTMENT_COLUMNS.join(", "));
 console.log("  won statuses: OPD Done, IPD Done, Surgery Completed");
-console.log("  picker offers Won or Lost:", MASTER_DATA_SEED.statuses.includes("Won") || MASTER_DATA_SEED.statuses.includes("Lost"));
+console.log("  picker offers Won:", MASTER_DATA_SEED.statuses.includes("Won"));
 // ---------------------------------------------------------------------------
 // 5. Every appointment status carries label + hint copy for its date box.
 // ---------------------------------------------------------------------------

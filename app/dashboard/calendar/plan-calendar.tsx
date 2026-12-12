@@ -22,7 +22,7 @@ import { buildMonthCells, ensureArray } from "./month-grid";
 import { AppointmentStatusActions } from "./appointment-status-actions";
 import { AppointmentEditor } from "./appointment-editor";
 import { PhonePreview } from "../phone-preview";
-import { appointmentCategory } from "@/lib/appointments";
+import { appointmentCategory, summarizeCalendarVisits } from "@/lib/appointments";
 
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const CATEGORY_LABELS = { opdBooked: "OPD Booked", opdDone: "OPD Done", ipdBooked: "IPD Booked", ipdDone: "IPD Done" } as const;
@@ -149,9 +149,9 @@ export function PlanCalendar({
     year: "numeric",
   });
   const monthAppointments = visibleDays
-    .filter((day) => day.iso.startsWith(`${monthCursor}-`))
+    .filter((day) => dateFilter === "week" || day.isCurrentMonth)
     .flatMap((day) => day.reminders)
-    .filter((item) => !["cancelled", "no_show"].includes(item.appointmentStatus))
+    .filter((item) => item.dateSource === "appointment" && !["cancelled", "no_show"].includes(item.appointmentStatus))
     .map((item) => ({ item, category: appointmentCategory(item.kind, item.appointmentStatus) }))
     .sort((a, b) => a.item.date.localeCompare(b.item.date) || a.item.leadName.localeCompare(b.item.leadName));
   const weekStart = new Date(`${todayIso}T00:00:00Z`);
@@ -167,10 +167,24 @@ export function PlanCalendar({
     (dateFilter === "date" && item.date === filterDate),
   );
 
+  const periodTotals = summarizeCalendarVisits(filteredMonthAppointments.map(({ item }) => item));
+  const dayTotals = summarizeCalendarVisits(ensureArray(selected?.reminders));
+
+  function filterPeriod(scope: typeof dateFilter, day = filterDate) {
+    setDateFilter(scope);
+    if (scope === "month") return;
+    const date = scope === "date" ? day : todayIso;
+    if (!date) return;
+    setCalendarError("");
+    setMonthCursor(date.slice(0, 7));
+    setSelectedIso(date);
+  }
+
   function shiftMonth(delta: number) {
     const next = new Date(cursorYear, cursorMonth - 1 + delta, 1);
     const nextCursor = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
     setCalendarError("");
+    setDateFilter("month");
     setMonthCursor(nextCursor);
     setSelectedIso(nextCursor === todayIso.slice(0, 7) ? todayIso : `${nextCursor}-01`);
   }
@@ -214,6 +228,7 @@ export function PlanCalendar({
                   const todayMonth = todayIso.slice(0, 7);
                   const shouldRetry = monthCursor === todayMonth && monthNeedsFetch;
                   setCalendarError("");
+                  setDateFilter("month");
                   setMonthCursor(todayMonth);
                   setSelectedIso(todayIso);
                   if (shouldRetry) setReloadToken((current) => current + 1);
@@ -269,7 +284,7 @@ export function PlanCalendar({
                   <span className="flex flex-wrap items-center gap-1" aria-hidden="true">
                     {dayReminders.slice(0, 3).map((reminder) => (
                       <ReminderDot
-                        key={`${reminder.leadId}-${reminder.kind}`}
+                        key={reminder.appointmentId ?? `undated-${reminder.leadId}`}
                         reminder={reminder}
                       />
                     ))}
@@ -305,7 +320,7 @@ export function PlanCalendar({
             {canEdit && !loadingMonth && !calendarError && <AppointmentEditor agents={agents} defaultDate={selectedIso} label="Add appointment for this day" />}
             <section aria-label="Appointments" className="space-y-2">
               <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-                Appointments ({ensureArray(selected?.reminders).length})
+                {loadingMonth || calendarError ? "Appointments" : `${dayTotals.patients} unique patients · ${dayTotals.visits} appointments`}
               </h3>
               {calendarError && (
                 <div>
@@ -328,7 +343,7 @@ export function PlanCalendar({
               )}
               {ensureArray(selected?.reminders).map((reminder) => (
                 <ReminderCard
-                  key={`${reminder.leadId}-${reminder.kind}`}
+                  key={reminder.appointmentId ?? `undated-${reminder.leadId}`}
                   reminder={reminder}
                   canEdit={canEdit}
                   agents={agents}
@@ -344,13 +359,19 @@ export function PlanCalendar({
       </div>
       <section aria-label="Appointments by type" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-lg font-semibold text-slate-950">Appointment lanes</h2><p className="text-sm text-slate-500">{monthLabel} · <strong className="text-slate-700">{filteredMonthAppointments.length} total</strong></p></div>
+          <div>
+            <h2 className="text-lg font-semibold text-slate-950">Appointment lanes</h2>
+            {!loadingMonth && !calendarError && <p className="text-sm text-slate-600" role="status">
+              <strong>{periodTotals.patients} unique patients</strong> · <strong>{periodTotals.visits} appointments</strong>
+              <span className="block text-xs text-slate-500">OPD patients: {periodTotals.opdPatients} · IPD patients: {periodTotals.ipdPatients} · Cancelled, no-show and undated visits excluded</span>
+            </p>}
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="appointment-lanes-date-filter" className="text-sm font-medium text-slate-600">Filter dates</label>
-            <select id="appointment-lanes-date-filter" value={dateFilter} onChange={(event) => setDateFilter(event.target.value as typeof dateFilter)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+            <select id="appointment-lanes-date-filter" value={dateFilter} onChange={(event) => filterPeriod(event.target.value as typeof dateFilter)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
               <option value="month">All dates this month</option><option value="today">Today</option><option value="week">This week</option><option value="date">Choose a date</option>
             </select>
-            {dateFilter === "date" && <input aria-label="Choose appointment date" type="date" value={filterDate} onChange={(event) => setFilterDate(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600" />}
+            {dateFilter === "date" && <input aria-label="Choose appointment date" type="date" value={filterDate} onChange={(event) => { setFilterDate(event.target.value); filterPeriod("date", event.target.value); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600" />}
           </div>
         </div>
         {loadingMonth ? <p role="status" className="rounded-xl bg-slate-50 px-4 py-5 text-sm text-slate-500">Loading this month’s appointments…</p> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -359,7 +380,7 @@ export function PlanCalendar({
             const colors = CATEGORY_COLORS[category];
             return <section key={category} aria-label={CATEGORY_LABELS[category]} className={`min-w-0 overflow-hidden rounded-2xl border ${colors.panel}`}>
               <header className={`flex items-center justify-between gap-2 px-4 py-3 ${colors.heading}`}><h3 className="font-semibold">{CATEGORY_LABELS[category]}</h3><span className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${colors.count}`}>{rows.length}</span></header>
-              {rows.length === 0 ? <p className="px-4 py-5 text-sm text-slate-500">No entries this month</p> : <ul className="max-h-80 space-y-2 overflow-y-auto p-3">{rows.map(({ item }) => <li key={`${item.leadId}-${category}`} className="rounded-xl border border-white/80 bg-white/90 p-3 shadow-sm">
+              {rows.length === 0 ? <p className="px-4 py-5 text-sm text-slate-500">No appointments in this period</p> : <ul className="max-h-80 space-y-2 overflow-y-auto p-3">{rows.map(({ item }) => <li key={item.appointmentId ?? `undated-${item.leadId}`} className="rounded-xl border border-white/80 bg-white/90 p-3 shadow-sm">
                 <div className="flex items-start justify-between gap-2"><a href={`/dashboard/leads?q=${encodeURIComponent(item.phone === "-" ? item.leadName : item.phone)}#lead-list`} className="min-w-0 truncate font-semibold text-slate-900 hover:underline">{item.leadName}</a><span className={`mt-1 size-2.5 shrink-0 rounded-full ${colors.dot}`} aria-hidden="true" /></div>
                 <p className="mt-1 text-xs text-slate-600">{new Date(`${item.date}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" })}{item.dateSource !== "appointment" ? " · status date" : ""}</p>
                 <p className="mt-1 truncate text-xs text-slate-500">{item.agent === "-" ? "Unassigned" : item.agent}</p>
@@ -399,7 +420,7 @@ function ReminderCard({
         {reminder.past && <Badge variant="secondary">Past</Badge>}
       </div>
       <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-        <span>{reminder.kindLabel}{reminder.time ? ` · ${reminder.time} IST` : ""}</span>
+        <span>{reminder.kindLabel}{reminder.additionalVisit ? " · Additional visit" : ""}{reminder.time ? ` · ${reminder.time} IST` : ""}</span>
         {reminder.leadStatus !== "-" && <span>· {reminder.leadStatus}</span>}
       </p>
       {dateNeeded && <p className="mt-1 text-xs text-slate-600">
@@ -409,7 +430,10 @@ function ReminderCard({
       <p className="mt-1 truncate text-xs text-slate-500">Agent: {reminder.agent === "-" ? "Unassigned" : reminder.agent}</p>
       {reminder.phone !== "-" && <div className="mt-2 flex flex-wrap items-center gap-2"><PhonePreview value={reminder.phone} className="text-xs text-slate-600" /><a href={`tel:${reminder.phone.replace(/[^+\d]/g, "")}`} className="inline-flex rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700">Call patient</a></div>}
       {reminder.appointmentId && <AppointmentStatusActions id={reminder.appointmentId} status={reminder.appointmentStatus}/>}
-      {canEdit && <div className="mt-2"><AppointmentEditor agents={agents} defaultDate={dateNeeded ? todayIso : reminder.date} defaultKind={reminder.kind} leadId={reminder.leadId} appointmentId={reminder.appointmentId ?? undefined} updatedAt={reminder.updatedAt} status={reminder.appointmentStatus} time={reminder.time} notes={reminder.notes} label={dateNeeded ? "Set appointment date" : "Edit appointment"} /></div>}
+      {canEdit && <div className="mt-2 flex flex-wrap gap-2">
+        <AppointmentEditor agents={agents} defaultDate={dateNeeded ? todayIso : reminder.date} defaultKind={reminder.kind} leadId={reminder.leadId} appointmentId={reminder.appointmentId ?? undefined} updatedAt={reminder.updatedAt} status={reminder.appointmentStatus} time={reminder.time} notes={reminder.notes} additionalVisit={reminder.additionalVisit} label={dateNeeded ? "Set appointment date" : "Edit appointment"} />
+        {!dateNeeded && <AppointmentEditor agents={agents} defaultDate={todayIso} defaultKind={reminder.kind === "ipdDone" ? "ipdDone" : "opdBooked"} leadId={reminder.leadId} additionalVisit label="Add another visit" />}
+      </div>}
     </article>
   );
 }

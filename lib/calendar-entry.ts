@@ -19,6 +19,8 @@ export interface CalendarEntryInput {
   assignedTo: string;
   updateStatus: boolean;
   appointmentId?: string;
+  additionalVisit?: boolean;
+  requestId?: string;
   expectedAppointmentUpdatedAt?: string;
   appointmentStatus?: string;
   time?: string;
@@ -32,6 +34,7 @@ export function shouldSyncLeadStatus(appointmentStatus: string | undefined): boo
 
 export function validateCalendarEntry(input: CalendarEntryInput): string | null {
   if (!input || !["new", "existing"].includes(input.mode)) return "Choose an existing lead or a new patient.";
+  if (input.additionalVisit !== undefined && (typeof input.additionalVisit !== "boolean" || (input.additionalVisit && input.mode !== "existing"))) return "Choose an existing patient for an additional appointment.";
   if (!Object.hasOwn(CALENDAR_ENTRY_TYPES, input.kind)) return "Choose a valid appointment type.";
   if(input.appointmentStatus && !["booked","confirmed","arrived","completed","cancelled","no_show"].includes(input.appointmentStatus)) return "Choose a valid appointment status.";
   if(input.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time)) return "Choose a valid appointment time.";

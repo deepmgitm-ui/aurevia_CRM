@@ -54,6 +54,9 @@ screen states otherwise.
 - On Render, **Marketing → Meta Campaigns** reads the Aurevia ad account and
   shows saved leads by exact Meta campaign ID. Admins connect the Aurevia
   Healthcare Page once; CRM managers may view but not initiate the connection.
+- Admins and managers can use **Received date (IST) → Download CSV** to
+  export that day’s Meta leads with their latest CRM status. See the
+  [daily Meta CSV guide](docs/META-DAILY-CSV.md).
 - Configure the dedicated Meta system user only on Render. See
   [Meta setup and test procedure](docs/META-LEADS.md). If Meta revokes the token
   or changes asset access, resolve that in Meta before reconnecting.
@@ -189,6 +192,10 @@ the policy as a notification workaround. Use only synthetic data for live QA.
 - Dashboard and Leads status cards must link to the exact matching leads.
 - OPD/IPD dates and appointment state must stay consistent with lib/appointments.ts
   and the calendar workflows.
+- For repeat visits, use **Calendar → Add another visit**. The calendar counts
+  each lead once in **Unique patients**, separately from the number of visits.
+  See [multiple OPD/IPD visits](docs/CALENDARS-AND-CAPACITY.md#multiple-opd-and-ipd-visits)
+  for permissions, counting rules, and the required database migration.
 - A lead currently marked OPD Booked with no appointment date remains visible in
   Upcoming Appointments under the date-needed group. Its status-change time and
   actor come from the lead timeline; that date is labelled as a status update,
