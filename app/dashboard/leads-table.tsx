@@ -515,6 +515,7 @@ export function LeadsTable({
   const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
   const [sharedPhoneConfirmation, setSharedPhoneConfirmation] = useState<SharedLeadPhoneConfirmation | null>(null);
   const [sharedPhoneSeed, setSharedPhoneSeed] = useState("");
+  const [sharedPhoneAnchor, setSharedPhoneAnchor] = useState<string>();
   const [addedSharedLead, setAddedSharedLead] = useState<Lead | null>(null);
   const sharedSeedRequest = useRef<SharedLeadPhoneConfirmation | null>(null);
   const createLeadInFlight = useRef(false);
@@ -1279,15 +1280,17 @@ export function LeadsTable({
 
   function resetSharedPhoneForm() {
     setSharedPhoneSeed("");
+    setSharedPhoneAnchor(undefined);
     setSharedPhoneConfirmation(null);
     sharedSeedRequest.current = null;
   }
 
   function addAnotherPerson(lead: Lead) {
     const phone = String(lead.phone ?? "").replace(/\D/g, "").slice(-10);
-    if (!isAdmin || phone.length !== 10) return;
+    if (phone.length !== 10) return;
     resetSharedPhoneForm();
     setSharedPhoneSeed(phone);
+    setSharedPhoneAnchor(lead.id);
     setSelectedLead(null);
     setIsAddLeadOpen(true);
   }
@@ -1302,9 +1305,9 @@ export function LeadsTable({
     const values = new FormData(form);
     const name = String(values.get("name") ?? "").trim();
     const phone = String(values.get("phone") ?? "").replace(/\D/g, "").slice(-10);
-    if (phone !== sharedPhoneSeed) return;
+    if (phone !== sharedPhoneSeed || !sharedPhoneAnchor) return;
     if (sharedSeedRequest.current?.confirmedName !== name || sharedSeedRequest.current?.confirmedPhone !== phone) {
-      sharedSeedRequest.current = { confirmedName: name, confirmedPhone: phone, requestId: crypto.randomUUID() };
+      sharedSeedRequest.current = { confirmedName: name, confirmedPhone: phone, anchorLeadId: sharedPhoneAnchor, requestId: crypto.randomUUID() };
     }
     void submitCreateLead(form, sharedSeedRequest.current);
   }
@@ -1317,6 +1320,8 @@ export function LeadsTable({
     const name = String(formData.get("name") ?? "");
     const phone = String(formData.get("phone") ?? "");
     try {
+      const assignment = isAdmin ? String(formData.get("shared_assigned_profile") ?? "") : "";
+      const confirmed = confirmation ? { ...confirmation, assignProfileId: assignment || undefined } : undefined;
       const response = await createLead({
         name,
         phone,
@@ -1328,7 +1333,7 @@ export function LeadsTable({
         remarks: String(formData.get("remarks") ?? ""),
         follow_up_date: String(formData.get("follow_up_date") ?? ""),
         status: String(formData.get("status") ?? "New"),
-      }, confirmation);
+      }, confirmed);
       if (!response.success) {
         toast.add({ title: "Unable to add lead", description: response.error, type: "error" });
         if (!confirmation && response.code === "shared-phone-available" && isAdmin) {
@@ -2818,7 +2823,7 @@ export function LeadsTable({
                     {(sharedContactCounts[lead.id] ?? 0) > 1 && (
                       <div><SharedContactBadge leadId={lead.id} count={sharedContactCounts[lead.id]} /></div>
                     )}
-                    {isAdmin && String(lead.phone ?? "").replace(/\D/g, "").length >= 10 && (
+                    {String(lead.phone ?? "").replace(/\D/g, "").length >= 10 && (
                       <button type="button" onClick={() => addAnotherPerson(lead)}
                         className="mt-1 flex items-center gap-1 rounded text-[11px] font-medium text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-blue-700">
                         <UserRoundPlus className="size-3 shrink-0" aria-hidden="true" /> Add another person
@@ -3006,6 +3011,16 @@ export function LeadsTable({
               <section className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" aria-labelledby="shared-phone-confirmation">
                 <p id="shared-phone-confirmation" className="font-medium" aria-live="polite">This phone number is already on another lead.</p>
                 <p>Confirm only for a different patient, such as a family member or referral. Existing records stay unchanged.</p>
+                {isAdmin ? (
+                  <label className="block text-sm font-medium">
+                    Assign new patient to
+                    <select name="shared_assigned_profile" defaultValue="" disabled={isCreatingLead}
+                      className="mt-1 block w-full rounded-md border border-amber-300 bg-white px-2 py-1.5 text-slate-900">
+                      <option value="">Unassigned</option>
+                      {assignableEmployees.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                    </select>
+                  </label>
+                ) : <p className="text-xs">The new patient will appear in your assigned leads.</p>}
                 <Button type="button" variant="outline" disabled={isCreatingLead} onClick={(event) => {
                   const form = event.currentTarget.form;
                   if (!form) return;
@@ -3932,7 +3947,7 @@ export function LeadsTable({
                   <span className="text-xs text-slate-400">Patient details and remarks can be edited on your assigned leads.</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs sm:col-span-2"><span className="rounded-full bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">Current: {leadStatusLabel(selectedLead.status)}</span>{selectedLead.intake_status && <span className="rounded-full bg-blue-50 px-2.5 py-1 font-medium text-blue-800 ring-1 ring-blue-200">At intake: {leadStatusLabel(selectedLead.intake_status)}</span>}</div>
-                {isAdmin && String(selectedLead.phone ?? "").replace(/\D/g, "").length >= 10 && (
+                {String(selectedLead.phone ?? "").replace(/\D/g, "").length >= 10 && (
                   <div className="sm:col-span-2">
                     <Button type="button" variant="outline" onClick={() => addAnotherPerson(selectedLead)}>
                       <UserRoundPlus aria-hidden="true" /> Add another person

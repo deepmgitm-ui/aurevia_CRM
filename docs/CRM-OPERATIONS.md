@@ -78,7 +78,11 @@ An admin or manager can open an existing lead and choose **Add another person**,
 or start in **Add Lead** and confirm **Same number, different patient** after a
 duplicate check. Only the phone is prefilled. Enter the new patient's details
 without copying their relative's clinical information. The saved lead has its
-own permanent ID; **Open new lead** offers the usual OPD/IPD visit options.
+own permanent ID; **Open new lead** offers the usual OPD/IPD visit options. An
+agent can use **Add another person** only on a lead assigned to them. Their new
+lead is assigned to them as well. Admins and managers can select an eligible
+assignee during the confirmation or assign it later. The shared-number directory, duplicate-warning
+override in the general Add Lead form, and recovery permissions stay unchanged.
 
 Website, Meta and imports still block duplicates as before. Same-phone reviews
 cannot overwrite a patient's details when the phone maps to multiple leads, and
