@@ -103,3 +103,16 @@ token from the App Secret. Never paste these values into chat or Git.
 Only the primary Render host needs the Meta secrets. Other hosts can still
 show saved Meta leads under the same CRM authorization rules. The website form
 intake stays separate and unchanged. Do not copy patient data back into Meta.
+
+## Assign agents to a campaign
+
+In the live CRM, open **Marketing → Meta Campaigns**, then select a campaign.
+Under **Campaign assignment**, select one or more eligible employees and click
+**Save assignment**. One employee receives every matching new lead; with multiple
+employees, each lead goes to one employee in rotation. Saved agents also appear
+on the campaign cards. Only admins can change routes from this screen.
+
+**Pause auto-assignment** stops automatic routing for new leads without removing
+the agent list. Saving, pausing and resuming do not move existing leads. A lead
+with no matching active route remains unassigned. Meta's generic test lead may
+have no campaign ID and therefore does not verify campaign routing.

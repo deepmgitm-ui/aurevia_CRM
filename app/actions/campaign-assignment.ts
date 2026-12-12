@@ -43,7 +43,7 @@ async function getTeamViewer() {
   return { supabase, user, role: profile.role, error: null };
 }
 
-export async function getCampaignAssignmentSetup(): Promise<ActionResult<{
+export async function getCampaignAssignmentSetup(includeLiveCampaigns = true): Promise<ActionResult<{
   role: "admin" | "manager";
   employees: { id: string; name: string }[];
   campaigns: CampaignOption[];
@@ -66,7 +66,9 @@ export async function getCampaignAssignmentSetup(): Promise<ActionResult<{
       return { success: false, error: "Campaign routing could not be loaded. Refresh to try again." };
     }
 
-    const liveCampaigns = await fetchConnectedMetaCampaigns();
+    const liveCampaigns = includeLiveCampaigns
+      ? await fetchConnectedMetaCampaigns()
+      : { campaigns: [], connected: false, error: null };
     const metaCampaignError = liveCampaigns.error;
 
     const employees = (employeeResult.data ?? []).map((row) => ({ id: row.id, name: row.name }));
