@@ -223,3 +223,52 @@ export async function setCampaignAssignmentRuleActive(id: string, isActive: bool
     return { success: false, error: "Campaign routing could not be updated." };
   }
 }
+
+export async function clearCampaignAssignmentRule(id: string, campaignId: string): Promise<ActionResult<null>> {
+  if (!UUID_PATTERN.test(id) || typeof campaignId !== "string" || !/^\d{5,32}$/.test(campaignId)) {
+    return { success: false, error: "Choose a valid campaign assignment." };
+  }
+
+  try {
+    const viewer = await getTeamViewer();
+    if (viewer.error || !viewer.user || viewer.role !== "admin") {
+      return { success: false, error: "Only admins can clear campaign assignments." };
+    }
+
+    const { data: rule, error: ruleError } = await viewer.supabase
+      .from("crm_campaign_assignment_rules")
+      .select("campaign_name_key")
+      .eq("id", id)
+      .eq("campaign_id", campaignId)
+      .is("form_id", null)
+      .maybeSingle();
+    if (ruleError || !rule) return { success: false, error: "This campaign assignment has changed. Refresh and try again." };
+
+    const { data: fallback, error: fallbackError } = await viewer.supabase
+      .from("crm_campaign_assignment_rules")
+      .select("id")
+      .is("campaign_id", null)
+      .eq("campaign_name_key", rule.campaign_name_key)
+      .eq("is_active", true)
+      .limit(1);
+    if (fallbackError) return { success: false, error: "Could not check for another campaign rule. Try again." };
+    if (fallback?.length) {
+      return { success: false, error: "An older rule also matches this campaign name. Pause or remove it before clearing this assignment." };
+    }
+
+    const { data: removed, error } = await viewer.supabase
+      .from("crm_campaign_assignment_rules")
+      .delete()
+      .eq("id", id)
+      .eq("campaign_id", campaignId)
+      .is("form_id", null)
+      .select("id")
+      .maybeSingle();
+    if (error || !removed) return { success: false, error: "Campaign assignment could not be cleared. Refresh and try again." };
+
+    revalidatePath("/dashboard/marketing");
+    return { success: true, data: null };
+  } catch {
+    return { success: false, error: "Campaign assignment could not be cleared. Try again." };
+  }
+}
