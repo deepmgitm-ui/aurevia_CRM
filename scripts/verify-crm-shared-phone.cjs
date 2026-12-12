@@ -133,7 +133,38 @@ values('00000000-0000-4000-8000-000000000102','00000000-0000-4000-8000-000000000
   await db.exec("reset role");
   assert.equal((await db.query("select has_function_privilege('anon','public.crm_create_manual_shared_phone_lead(uuid,text,text,jsonb)','execute') as allowed")).rows[0].allowed,false);
   assert.equal((await db.query("select has_function_privilege('service_role','public.crm_restore_verified_shared_phone_rows(uuid,uuid[])','execute') as allowed")).rows[0].allowed,false);
-  console.log('Shared phone: three separate synthetic patients, ordinary intake blocking, roles, replay, exact original/added recovery and altered backup rejection passed.');
+  await db.exec(fs.readFileSync("supabase/migrations/20261212102100_allow_assigned_agents_to_add_shared_patients.sql","utf8"));
+  const adminId='00000000-0000-4000-8000-000000000001';
+  const employeeA='00000000-0000-4000-8000-000000000002';
+  const employeeB='00000000-0000-4000-8000-000000000003';
+  const actor=(id)=>db.exec(`reset role; set request.jwt.claim.sub='${id}'; set role authenticated`);
+  const patientPhone='2025550147';
+  const newPatient=(requestNumber,name,extra={})=>db.query(
+    "select public.crm_create_manual_shared_phone_lead($1,$2,$3,$4::jsonb) as lead",
+    [`30000000-0000-4000-8000-${String(requestNumber).padStart(12,'0')}`,extra.phone??patientPhone,name,
+      JSON.stringify({name,phone:patientPhone,status:'New',...extra})]);
+  await db.exec("update profiles set role='employee' where id='00000000-0000-4000-8000-000000000003';");
+  await db.query("update leads set assigned_to='Agent A' where id=$1",[familyPrimary.id]);
+  await actor(employeeA);
+  await assert.rejects(newPatient(1,'Agent New Patient'),/open your assigned lead/i);
+  await assert.rejects(newPatient(1,'Agent New Patient',{anchor_lead_id:familySecond.id}),/no longer available/i);
+  await assert.rejects(newPatient(1,'Agent New Patient',{anchor_lead_id:familyPrimary.id,phone:'2025550146'}),/no longer available/i);
+  await assert.rejects(newPatient(1,'Agent New Patient',{anchor_lead_id:familyPrimary.id,assign_profile_id:employeeB}),/assigned to you/i);
+  await assert.rejects(newPatient(1,'Family Two',{anchor_lead_id:familyPrimary.id}),/check the name or ask an admin/i);
+  const agentOptions={anchor_lead_id:familyPrimary.id};
+  const agentLead=(await newPatient(1,'Agent New Patient',agentOptions)).rows[0].lead;
+  assert.equal(agentLead.assigned_to,'Agent A');
+  assert.equal((await newPatient(1,'Agent New Patient',agentOptions)).rows[0].lead.id,agentLead.id);
+  assert.notEqual(agentLead.lead_sequence_id,familyPrimary.lead_sequence_id);
+  await actor(employeeB);
+  assert.equal((await db.query("select id from leads where id=$1",[agentLead.id])).rows.length,0);
+  await assert.rejects(newPatient(2,'Another agent patient',agentOptions),/no longer available/i);
+  await actor(adminId);
+  await assert.rejects(newPatient(2,'Admin Allocated',{assign_profile_id:'invalid'}),/eligible assignee/i);
+  const assignedByAdmin=(await newPatient(2,'Admin Allocated',{assign_profile_id:employeeB})).rows[0].lead;
+  assert.equal(assignedByAdmin.assigned_to,'Agent B');
+  assert.equal((await db.query("select count(*)::int as n from leads where phone=$1",[patientPhone])).rows[0].n,5);
+  console.log('Shared phone: ordinary duplicate/recovery regression passed; own-agent creation and retry scoped, cross-agent and fake contact rejected, admin-selected assignee saved.');
   await db.close();
 })().catch(async (error) => {
   console.error(error.message, error.code, error.where);

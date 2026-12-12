@@ -1643,7 +1643,7 @@ export async function getTeamStats(): Promise<ActionResult<TeamStats>> {
   }
 }
 
-export type SharedLeadPhoneConfirmation = { requestId: string; confirmedPhone: string; confirmedName: string };
+export type SharedLeadPhoneConfirmation = { requestId: string; confirmedPhone: string; confirmedName: string; anchorLeadId?: string; assignProfileId?: string };
 
 export async function createLead(
   input: CreateLeadInput,
@@ -1681,7 +1681,9 @@ export async function createLead(
     };
     const teamLead = profile?.role === "admin" || profile?.role === "manager";
     if (sharedPhone !== undefined) {
-      if (!teamLead) return { success: false, error: "Only admins and managers can add a different patient on a shared number." };
+      if (!teamLead && !(profile?.role === "employee" && sharedPhone?.anchorLeadId)) {
+        return { success: false, error: "Open your assigned lead and use Add another person." };
+      }
       if (!sharedPhone || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sharedPhone.requestId)
         || sharedPhone.confirmedName !== leadFields.name
         || !/^[0-9]{10}$/.test(leadFields.phone)
@@ -1692,7 +1694,7 @@ export async function createLead(
         p_request_id: sharedPhone.requestId,
         p_confirmed_phone: sharedPhone.confirmedPhone,
         p_confirmed_name: sharedPhone.confirmedName,
-        p_lead: leadFields,
+        p_lead: { ...leadFields, anchor_lead_id: sharedPhone.anchorLeadId, assign_profile_id: sharedPhone.assignProfileId },
       });
       if (sharedError || !sharedLead) {
         return { success: false, error: sharedError && ["22023", "23505", "42501"].includes(sharedError.code)
