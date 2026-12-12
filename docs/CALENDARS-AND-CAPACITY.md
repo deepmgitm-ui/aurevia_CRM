@@ -20,13 +20,15 @@
 
 ## Multiple OPD and IPD visits
 
-In **Calendar**, open a dated visit and choose **Add another visit**, or use
+After saving the first date on **Leads**, choose **Add another OPD/IPD date**
+and **Save date**. In **Calendar**, open a dated visit and choose **Add another visit**, or use
 **Add appointment → Existing patient / lead → Add as another appointment**.
 Choose OPD or IPD and the date. Additional visits are separate, with their own
 date, time, status, notes and event history. Editing or completing an additional
 visit does not alter the primary appointment or the lead's pipeline status.
-Admins and managers add and edit visits; agents see and update the status of
-their assigned visits according to the existing permissions.
+Admins and managers add and edit visits. On Leads, agents can book repeat
+visits only for leads assigned to them, and update the status of their own
+visits. They cannot edit another agent’s appointments.
 
 The selected day and calendar date-filter summary show both appointment volume
 and unique patients, identified by lead ID. Two OPDs on different dates count

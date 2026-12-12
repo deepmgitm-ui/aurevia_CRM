@@ -15,6 +15,7 @@ const ids = {
   opd3: "00000000-0000-4000-8000-000000000023",
   ipd1: "00000000-0000-4000-8000-000000000024",
   ipd2: "00000000-0000-4000-8000-000000000025",
+  agentVisit: "00000000-0000-4000-8000-000000000026",
 };
 async function test() {
   const db = new PGlite();
@@ -28,9 +29,12 @@ async function test() {
       create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.actor_id',true),'')::uuid $$;
       create function public.current_user_role() returns text language sql stable as $$ select current_setting('test.actor_role',true) $$;
       create function public.crm_date(raw text) returns date language sql immutable as $$ select nullif(raw,'')::date $$;
+      create table public.profiles (id uuid primary key, name text not null);
+      insert into public.profiles values ('${ids.agent}','Agent'), ('${ids.other}','Other');
+      grant select on public.profiles to authenticated;
       create table public.leads (
         id uuid primary key, status text, opd_booked_date text, opd_done_date text, ipd_done_date text,
-        follow_up_date text, follow_up_at timestamptz, follow_up_day date, assigned_profile_id uuid
+        follow_up_date text, follow_up_at timestamptz, follow_up_day date, assigned_profile_id uuid, assigned_to text
       );
       create table public.lead_activities (lead_id uuid, user_id uuid, action_type text, description text);
       create table public.crm_appointments (
@@ -41,15 +45,6 @@ async function test() {
       );
       create unique index crm_appointment_legacy_idx on public.crm_appointments (lead_id,legacy_column) where legacy_column is not null;
       create table public.fixture_appointment_events(appointment_id uuid,new_date date,new_status text);
-      create function crm_private.fixture_owner() returns trigger language plpgsql security definer set search_path='' as $$
-      begin
-        if tg_op='INSERT' then
-          select assigned_profile_id into new.assigned_profile_id from public.leads where id=new.lead_id;
-        end if;
-        return new;
-      end $$;
-      create trigger z_fixture_owner before insert on public.crm_appointments
-      for each row execute function crm_private.fixture_owner();
       create function crm_private.fixture_event() returns trigger language plpgsql security definer set search_path='' as $$
       begin
         if tg_op='INSERT' or (new.starts_on,new.status) is distinct from (old.starts_on,old.status) then
@@ -74,10 +69,10 @@ async function test() {
         (public.current_user_role() in ('admin','manager') or assigned_profile_id=auth.uid());
       create policy appointment_insert on public.crm_appointments for insert to authenticated with check
         (public.current_user_role() in ('admin','manager'));
-      insert into public.leads (id,status,opd_booked_date,assigned_profile_id)
-      values ('${ids.sunil}','OPD Booked','2026-10-01','${ids.agent}'), ('${ids.unrelated}','New',null,'${ids.other}');
-      insert into public.crm_appointments (id,lead_id,kind,status,starts_on,legacy_column)
-      values ('${ids.primary}','${ids.sunil}','opdBooked','booked','2026-10-01','opd_booked_date');
+      insert into public.leads (id,status,opd_booked_date,assigned_profile_id,assigned_to)
+      values ('${ids.sunil}','OPD Booked','2026-10-01','${ids.agent}','Agent'), ('${ids.unrelated}','New',null,'${ids.other}','Other');
+      insert into public.crm_appointments (id,lead_id,kind,status,starts_on,legacy_column,assigned_profile_id)
+      values ('${ids.primary}','${ids.sunil}','opdBooked','booked','2026-10-01','opd_booked_date','${ids.agent}');
     `);
     await db.exec(fs.readFileSync("supabase/migrations/20261212093500_add_repeat_appointments.sql","utf8"));
     await db.exec(`
@@ -123,7 +118,12 @@ async function test() {
     await assert.rejects(change(ids.opd2,"completed"),/Appointment unavailable/);
     await actor(ids.agent,"employee");
     assert.equal((await visit(ids.opd2)).assigned_profile_id,ids.agent);
-    await assert.rejects(save(input("", "opdBooked","2026-10-08")),/Only admins and managers/);
+    await save(input(ids.agentVisit, "opdBooked","2026-10-08"));
+    assert.equal((await visit(ids.agentVisit)).assigned_profile_id,ids.agent);
+    await assert.rejects(save(input("", "opdBooked","2026-10-08",{leadId:ids.unrelated})),/Patient unavailable/);
+    await assert.rejects(save(input("", "opdBooked","2026-10-08",{appointmentStatus:"completed"})),/Agents can only book/);
+    await assert.rejects(db.query("insert into public.crm_appointments (lead_id, kind, starts_on, additional_visit, assigned_profile_id, created_by) values ($1,'opdBooked','2026-10-09',true,$2,$2)", [ids.unrelated,ids.agent]),/row-level security/);
+    await assert.rejects(db.query("insert into public.crm_appointments (lead_id, kind, starts_on, assigned_profile_id, created_by) values ($1,'opdBooked','2026-10-09',$2,$2)", [ids.sunil,ids.agent]),/row-level security/);
     await change(ids.opd2,"completed");
     assert.equal((await visit(ids.opd2)).status,"completed");
     assert.equal((await visit(ids.opd3)).status,"booked");
