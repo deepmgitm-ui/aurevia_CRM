@@ -12,6 +12,7 @@ import {
   META_PRODUCTION_ORIGIN,
 } from "@/lib/meta-integration";
 import { connectAureviaMeta } from "./actions";
+import { metaCsvToday } from "@/lib/meta-daily-csv";
 
 const PAGE_SIZE = 25;
 const panel = "rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-950";
@@ -54,6 +55,7 @@ export default async function MarketingPage({ searchParams }: {
     ...(campaignId ? { campaign: campaignId } : unmatched ? { campaign: "unmatched" } : {}),
     page: String(page),
   })}`;
+  const exportToday = metaCsvToday();
   const title = unmatched ? "Unmatched Meta leads" : campaignId
     ? selectedCampaign?.name ?? leads[0]?.meta_campaign_name ?? "Campaign leads"
     : "All Meta leads";
@@ -116,6 +118,21 @@ export default async function MarketingPage({ searchParams }: {
       )}
       <section className={panel}>
         <h2 className="font-semibold">{title}{leadResult.count !== null ? ` (${leadResult.count})` : ""}</h2>
+        <form action="/dashboard/marketing/export" method="get" className="mt-3 flex flex-wrap items-end gap-2">
+          {(campaignId || unmatched) && <input type="hidden" name="campaign" value={campaignId ?? "unmatched"} />}
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            Received date (IST)
+            <input name="date" type="date" required defaultValue={exportToday} max={exportToday}
+              className="min-h-10 rounded-lg border border-slate-300 bg-transparent px-2 dark:border-slate-700" />
+          </label>
+          <button type="submit" className="min-h-10 rounded-lg bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700">
+            Download CSV
+          </button>
+        </form>
+        <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+          Exports leads received on the selected date with their current CRM status.
+          {campaignId || unmatched ? " This selection only." : " All campaigns, including unmatched leads."}
+        </p>
         {leadResult.error ? <p role="alert" className="mt-3 text-sm">Saved Meta leads could not be loaded.</p>
           : leads.length === 0 ? <p className="mt-3 text-sm text-slate-500">No saved leads on this page.</p>
           : <ul className="mt-3 divide-y">

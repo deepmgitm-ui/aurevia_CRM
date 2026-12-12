@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/app/actions/leads";
 import { calendarAgendaWindow } from "@/lib/calendar-entry";
 import { buildMonthCells } from "./month-grid";
-import { appointmentForStatus, normaliseAppointmentDate, selectCurrentStatusAppointments, type AppointmentKind } from "@/lib/appointments";
+import { appointmentForStatus, normaliseAppointmentDate, selectCalendarAppointments, type AppointmentKind } from "@/lib/appointments";
 export type { AppointmentKind } from "@/lib/appointments";
 export type CalendarResult<T> =
   | { success: true; data: T; error?: undefined }
@@ -21,6 +21,7 @@ export interface CalendarAppointment {
   bookedBy: string | null;
   completedBy: string | null;
   appointmentId: string | null;
+  additionalVisit: boolean;
   dateSource: "appointment" | "status-change" | "record-created";
   appointmentStatus: string;
   time: string;
@@ -50,6 +51,7 @@ interface AppointmentRow {
   notes: string;
   updated_at: string;
   legacy_column: string | null;
+  additional_visit: boolean;
   created_by: string | null;
   performed_by: string | null;
   lead: {
@@ -109,7 +111,7 @@ export async function getMonthDays(
       let q = supabase
         .from("crm_appointments")
         .select(
-          "id,kind,status,starts_on,starts_at,notes,updated_at,legacy_column,created_by,performed_by,lead:leads!inner(id,name,phone,status,assigned_to)",
+          "id,kind,status,starts_on,starts_at,notes,updated_at,legacy_column,additional_visit,created_by,performed_by,lead:leads!inner(id,name,phone,status,assigned_to)",
         )
         .or(
           `and(starts_on.gte.${from},starts_on.lte.${to})${includeUpcoming ? `,and(starts_on.gte.${pastStart},starts_on.lte.${upcomingEnd})` : ""}`,
@@ -131,7 +133,7 @@ export async function getMonthDays(
       rows.push(...((data ?? []) as unknown as AppointmentRow[]));
       if (!data || data.length < 500) break;
     }
-    const currentAppointments = selectCurrentStatusAppointments(rows);
+    const { current: currentAppointments, visible: visibleAppointments } = selectCalendarAppointments(rows);
     const currentAppointmentLeadIds = new Set(currentAppointments.map((appointment) => appointment.lead.id));
     const undatedLeads: UndatedBookingLead[] = [];
     for (let offset = 0; ; offset += 500) {
@@ -178,7 +180,7 @@ export async function getMonthDays(
     }
     const actorIds = viewerData.role === "admin" || viewerData.role === "manager"
       ? [...new Set([
-          ...currentAppointments.flatMap((appointment) => [appointment.created_by, appointment.performed_by]),
+          ...visibleAppointments.flatMap((appointment) => [appointment.created_by, appointment.performed_by]),
           ...[...statusChanges.values()].map((change) => change.user_id),
         ].filter((id): id is string => Boolean(id)))]
       : [];
@@ -190,9 +192,10 @@ export async function getMonthDays(
       if (error) return { success: false, error: "Appointment booking names could not be loaded. Please retry." };
       for (const actor of actors ?? []) actorNames.set(actor.id, actor.name?.trim() || "");
     }
-    const entries: CalendarAppointment[] = currentAppointments
+    const entries: CalendarAppointment[] = visibleAppointments
       .map((a) => ({
         appointmentId: a.id,
+        additionalVisit: a.additional_visit,
         leadId: a.lead.id,
         leadName: a.lead.name,
         phone: a.lead.phone || "-",
@@ -223,6 +226,7 @@ export async function getMonthDays(
       } as Record<string, string>)[lead.status.trim().toLowerCase()] ?? lead.status;
       return {
         appointmentId: null,
+        additionalVisit: false,
         leadId: lead.id,
         leadName: lead.name,
         phone: lead.phone || "-",

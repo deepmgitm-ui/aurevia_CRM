@@ -44,7 +44,17 @@ export async function saveCalendarEntry(input: CalendarEntryInput): Promise<Cale
  try {
   if(!await calendarAdmin()) return {success:false,error:"Only admins and managers can edit calendar appointments."};
   const validation=validateCalendarEntry(input);if(validation)return {success:false,error:validation};
-  const supabase=await createClient();const normalizedInput={...input,updateStatus:input.mode==="existing"?shouldSyncLeadStatus(input.appointmentStatus):input.updateStatus};const {data,error}=await supabase.rpc("crm_save_calendar_entry",{p:normalizedInput});
+  const supabase = await createClient();
+  const { data, error } = input.additionalVisit
+    ? await supabase.rpc("crm_save_additional_appointment", { p: {
+        leadId: input.leadId, appointmentId: input.appointmentId, requestId: input.requestId,
+        expectedAppointmentUpdatedAt: input.expectedAppointmentUpdatedAt,
+        kind: input.kind, date: input.date, appointmentStatus: input.appointmentStatus,
+        time: input.time, appointmentNotes: input.appointmentNotes,
+      } })
+    : await supabase.rpc("crm_save_calendar_entry", { p: {
+        ...input, updateStatus: input.mode === "existing" ? shouldSyncLeadStatus(input.appointmentStatus) : input.updateStatus,
+      } });
   if(error)return {success:false,error:error.message};
   revalidatePath("/dashboard","layout");return {success:true,data};
  }catch{return {success:false,error:"Appointment could not be saved. Please retry."};}

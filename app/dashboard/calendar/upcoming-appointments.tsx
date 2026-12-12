@@ -8,7 +8,7 @@ import { AppointmentStatusActions } from "./appointment-status-actions";
 import { AppointmentEditor } from "./appointment-editor";
 import { PhonePreview } from "../phone-preview";
 import type { CalendarAppointment } from "./actions";
-import { appointmentCategory } from "@/lib/appointments";
+import { appointmentCategory, summarizeCalendarVisits } from "@/lib/appointments";
 
 export function UpcomingAppointments({ items, pastItems, undatedItems, todayIso, canEdit, showAttribution, agents, initialView = "upcoming" }: { items: CalendarAppointment[]; pastItems: CalendarAppointment[]; undatedItems: CalendarAppointment[]; todayIso: string; canEdit: boolean; showAttribution: boolean; agents: string[]; initialView?: "upcoming" | "past" }) {
   const [view, setView] = useState(initialView);
@@ -40,15 +40,13 @@ export function UpcomingAppointments({ items, pastItems, undatedItems, todayIso,
     (kind === "all" || (kind === "ipd" ? item.kind === "ipdDone" : item.kind !== "ipdDone")) &&
     (!query || `${item.leadName} ${item.phone} ${item.agent} ${item.bookedBy ?? ""}`.toLowerCase().includes(query)),
   ) : [];
-  const todayItems = items.filter((item) => item.dateSource === "appointment" && item.date === todayIso && !["cancelled","no_show"].includes(item.appointmentStatus));
-  const todayOpdCount = new Set(todayItems.filter((item) => item.kind !== "ipdDone").map((item) => item.leadId)).size;
-  const todayIpdCount = new Set(todayItems.filter((item) => item.kind === "ipdDone").map((item) => item.leadId)).size;
+  const todayTotals = summarizeCalendarVisits(items.filter((item) => item.date === todayIso));
   return (
     <section aria-label={view === "past" ? "Past appointments" : "Upcoming appointments"} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-100 bg-slate-50/60 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 font-semibold text-slate-900"><CalendarCheck aria-hidden="true" className="size-5 text-blue-600" />Patient schedule</h2>
-          <p className="text-sm text-slate-600">Today: <strong>{todayOpdCount} OPD</strong> · <strong>{todayIpdCount} IPD</strong></p>
+          <p className="text-sm text-slate-600">Today: <strong>{todayTotals.patients} unique patients</strong> · <strong>{todayTotals.visits} appointments</strong></p>
         </div>
         <div className="mt-4 flex flex-wrap gap-2" aria-label="Appointment view">
           {[{ key: "upcoming", label: "Upcoming Appointments", count: items.length + undatedItems.length }, { key: "past", label: "Past Appointments", count: pastItems.length }].map((tab) => <button key={tab.key} type="button" aria-pressed={view === tab.key} onClick={() => { setView(tab.key as "upcoming" | "past"); setPeriod("all"); setLimit(12); }} className={`rounded-lg px-3 py-2 text-sm font-semibold ${view === tab.key ? "bg-blue-600 text-white" : "bg-white text-slate-600 hover:bg-slate-100"}`}>{tab.label} ({tab.count})</button>)}
@@ -131,13 +129,16 @@ function AppointmentCard({ item, todayIso, canEdit, showAttribution, agents, com
       <Link prefetch={false} href={`/dashboard/leads?q=${encodeURIComponent(item.phone === "-" ? item.leadName : item.phone)}#lead-list`} className="min-w-0 truncate font-semibold text-slate-900 hover:text-blue-700">{item.leadName}</Link>
       <span className={`shrink-0 rounded-lg px-2 py-1 text-xs font-semibold ${undated ? "bg-amber-100 text-amber-900" : item.date === todayIso ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600"}`}>{undated ? "Date needed" : item.date === todayIso ? "Today" : dateLabel}</span>
     </div>
-    <p className="mt-2 text-xs font-semibold">{categoryLabels[category]}{!undated && item.time ? ` · ${item.time} IST` : ""}{undated ? " · date needed" : ""}</p>
+    <p className="mt-2 text-xs font-semibold">{item.kindLabel}{item.additionalVisit ? " · Additional visit" : ""}{!undated && item.time ? ` · ${item.time} IST` : ""}{undated ? " · date needed" : ""}</p>
     {undated && <p className="mt-1 text-xs text-slate-600">{item.dateSource === "status-change" ? "Status changed" : "Status first recorded"}: {dateLabel}</p>}
     <p className="mt-1 truncate text-xs text-slate-500">Agent: {item.agent === "-" ? "Unassigned" : item.agent}</p>
     {showAttribution && item.bookedBy && <p className="mt-1 truncate text-xs text-slate-500">Booked by: {item.bookedBy}</p>}
     {showAttribution && item.completedBy && <p className="mt-1 truncate text-xs text-slate-500">Completed by: {item.completedBy}</p>}
     {item.phone !== "-" && <div className="mt-3 flex flex-wrap items-center gap-2"><PhonePreview value={item.phone} className="text-xs text-slate-600" /><a href={`tel:${item.phone.replace(/[^+\d]/g, "")}`} className="inline-flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100"><Phone aria-hidden="true" className="size-3.5" />Call</a></div>}
     {item.appointmentId && <AppointmentStatusActions id={item.appointmentId} status={item.appointmentStatus} />}
-    {canEdit && <div className="mt-3"><AppointmentEditor agents={agents} defaultDate={undated ? todayIso : item.date} leadId={item.leadId} defaultKind={item.kind} appointmentId={item.appointmentId ?? undefined} updatedAt={item.updatedAt} status={item.appointmentStatus} time={item.time} notes={item.notes} label={undated ? "Set appointment date" : "Edit appointment"} /></div>}
+    {canEdit && <div className="mt-3 flex flex-wrap gap-2">
+      <AppointmentEditor agents={agents} defaultDate={undated ? todayIso : item.date} leadId={item.leadId} defaultKind={item.kind} appointmentId={item.appointmentId ?? undefined} updatedAt={item.updatedAt} status={item.appointmentStatus} time={item.time} notes={item.notes} additionalVisit={item.additionalVisit} label={undated ? "Set appointment date" : "Edit appointment"} />
+      {!undated && <AppointmentEditor agents={agents} defaultDate={todayIso} defaultKind={item.kind === "ipdDone" ? "ipdDone" : "opdBooked"} leadId={item.leadId} additionalVisit label="Add another visit" />}
+    </div>}
   </li>;
 }
