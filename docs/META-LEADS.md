@@ -113,6 +113,8 @@ employees, each lead goes to one employee in rotation. Saved agents also appear
 on the campaign cards. Only admins can change routes from this screen.
 
 **Pause auto-assignment** stops automatic routing for new leads without removing
-the agent list. Saving, pausing and resuming do not move existing leads. A lead
+the agent list. Use **Clear assignment → Confirm clear** to remove the saved
+agents and leave future matching leads unassigned until a new rule is saved.
+Saving, pausing, resuming and clearing do not move existing leads. A lead
 with no matching active route remains unassigned. Meta's generic test lead may
 have no campaign ID and therefore does not verify campaign routing.
