@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CallingWorkspace } from "./calling-workspace";
 import { voiceBotTreatment } from "@/lib/lead-treatment";
 import { PhonePreview } from "./phone-preview";
+import { SharedContactBadge, useSharedContactCounts } from "./shared-contact-badge";
 import { useRouter } from "next/navigation";
 import Papa from "papaparse";
 import { ArrowRightLeft, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardPaste, Dices, Download, FileUp, Loader2, Pencil, Plus, RotateCcw, Search, SearchX, Trash2, UserRound, UserRoundPlus, Users, X } from "lucide-react";
@@ -19,6 +20,7 @@ import {
   bulkDeleteLeads,
   bulkInsertLeads,
   createLead,
+  type SharedLeadPhoneConfirmation,
   deleteLeadSourceBatches,
   getEmployees,
   getLeadActivities,
@@ -511,6 +513,11 @@ export function LeadsTable({
   const [deletingBackupId, setDeletingBackupId] = useState<string | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
+  const [sharedPhoneConfirmation, setSharedPhoneConfirmation] = useState<SharedLeadPhoneConfirmation | null>(null);
+  const [sharedPhoneSeed, setSharedPhoneSeed] = useState("");
+  const [addedSharedLead, setAddedSharedLead] = useState<Lead | null>(null);
+  const sharedSeedRequest = useRef<SharedLeadPhoneConfirmation | null>(null);
+  const createLeadInFlight = useRef(false);
   const [isCreatingLead, setIsCreatingLead] = useState(false);
   const [savingLeadIds, setSavingLeadIds] = useState<Set<string>>(() => new Set());
   const [lastSavedLead, setLastSavedLead] = useState<{ id: string; label: string } | null>(null);
@@ -518,6 +525,7 @@ export function LeadsTable({
   useEffect(() => () => {
     if (savedFeedbackTimer.current !== null) window.clearTimeout(savedFeedbackTimer.current);
   }, []);
+  const sharedContactCounts = useSharedContactCounts(leads, canEditCore);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const leadEditsVersionRef = useRef<string | undefined>(undefined);
   const autoOpenedLeadIdRef = useRef<string | null>(null);
@@ -1269,15 +1277,49 @@ export function LeadsTable({
     void processImportedRows(rows, "Magic Paste");
   }
 
-  async function handleCreateLead(event: React.FormEvent<HTMLFormElement>) {
+  function resetSharedPhoneForm() {
+    setSharedPhoneSeed("");
+    setSharedPhoneConfirmation(null);
+    sharedSeedRequest.current = null;
+  }
+
+  function addAnotherPerson(lead: Lead) {
+    const phone = String(lead.phone ?? "").replace(/\D/g, "").slice(-10);
+    if (!isAdmin || phone.length !== 10) return;
+    resetSharedPhoneForm();
+    setSharedPhoneSeed(phone);
+    setSelectedLead(null);
+    setIsAddLeadOpen(true);
+  }
+
+  function handleCreateLead(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
+    if (!sharedPhoneSeed) void submitCreateLead(event.currentTarget);
+  }
+
+  function confirmSeededLead(form: HTMLFormElement) {
+    if (!form.reportValidity()) return;
+    const values = new FormData(form);
+    const name = String(values.get("name") ?? "").trim();
+    const phone = String(values.get("phone") ?? "").replace(/\D/g, "").slice(-10);
+    if (phone !== sharedPhoneSeed) return;
+    if (sharedSeedRequest.current?.confirmedName !== name || sharedSeedRequest.current?.confirmedPhone !== phone) {
+      sharedSeedRequest.current = { confirmedName: name, confirmedPhone: phone, requestId: crypto.randomUUID() };
+    }
+    void submitCreateLead(form, sharedSeedRequest.current);
+  }
+
+  async function submitCreateLead(form: HTMLFormElement, confirmation?: SharedLeadPhoneConfirmation) {
+    if (createLeadInFlight.current || !form.reportValidity()) return;
+    createLeadInFlight.current = true;
     setIsCreatingLead(true);
     const formData = new FormData(form);
+    const name = String(formData.get("name") ?? "");
+    const phone = String(formData.get("phone") ?? "");
     try {
       const response = await createLead({
-        name: String(formData.get("name") ?? ""),
-        phone: String(formData.get("phone") ?? ""),
+        name,
+        phone,
         email: String(formData.get("email") ?? ""),
         gender: String(formData.get("gender") ?? ""),
         city: String(formData.get("city") ?? ""),
@@ -1286,18 +1328,35 @@ export function LeadsTable({
         remarks: String(formData.get("remarks") ?? ""),
         follow_up_date: String(formData.get("follow_up_date") ?? ""),
         status: String(formData.get("status") ?? "New"),
-      });
+      }, confirmation);
       if (!response.success) {
         toast.add({ title: "Unable to add lead", description: response.error, type: "error" });
-        if (response.code === "duplicate-phone") {
+        if (!confirmation && response.code === "shared-phone-available" && isAdmin) {
+          const current = new FormData(form);
+          if (current.get("name") === name && current.get("phone") === phone) {
+            setSharedPhoneConfirmation({
+              requestId: crypto.randomUUID(),
+              confirmedPhone: phone.replace(/\D/g, "").slice(-10),
+              confirmedName: name.trim(),
+            });
+          }
+          await refreshDuplicateReviews();
+        } else if (response.code === "duplicate-phone") {
           setIsAddLeadOpen(false);
           await refreshDuplicateReviews(true);
         }
       } else {
         trackLeadMutations(response.data.id);
-        setLeads((currentLeads) => [response.data, ...currentLeads]);
-        setServerTotal((current) => current + 1);
+        if (confirmation) {
+          setAddedSharedLead(response.data);
+          void fetchPage(page);
+          router.refresh();
+        } else {
+          setLeads((currentLeads) => [response.data, ...currentLeads]);
+          setServerTotal((current) => current + 1);
+        }
         setIsAddLeadOpen(false);
+        resetSharedPhoneForm();
         form.reset();
         queueSuccessSummary("added");
       }
@@ -1308,6 +1367,7 @@ export function LeadsTable({
         type: "error",
       });
     } finally {
+      createLeadInFlight.current = false;
       setIsCreatingLead(false);
     }
   }
@@ -2755,6 +2815,15 @@ export function LeadsTable({
                     <span className="font-medium tabular-nums">
                       <PhonePreview value={lead.phone} className="text-sm text-slate-700" />
                     </span>
+                    {(sharedContactCounts[lead.id] ?? 0) > 1 && (
+                      <div><SharedContactBadge leadId={lead.id} count={sharedContactCounts[lead.id]} /></div>
+                    )}
+                    {isAdmin && String(lead.phone ?? "").replace(/\D/g, "").length >= 10 && (
+                      <button type="button" onClick={() => addAnotherPerson(lead)}
+                        className="mt-1 flex items-center gap-1 rounded text-[11px] font-medium text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-blue-700">
+                        <UserRoundPlus className="size-3 shrink-0" aria-hidden="true" /> Add another person
+                      </button>
+                    )}
                   </TableCell>
                   <TableCell className="w-[130px] max-w-[130px] py-3">
                     <div className="space-y-0.5">
@@ -2898,12 +2967,31 @@ export function LeadsTable({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isAddLeadOpen} onOpenChange={setIsAddLeadOpen}>
+      {addedSharedLead && (
+        <Dialog open onOpenChange={(open) => { if (!open) setAddedSharedLead(null); }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Separate patient added</DialogTitle>
+              <DialogDescription>The new patient has their own lead. You can open it now to record an OPD or IPD visit.</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setAddedSharedLead(null)}>Done</Button>
+              <Button type="button" onClick={() => { const lead = addedSharedLead; setAddedSharedLead(null); void handleViewLead(lead); }}>Open new lead</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      <Dialog open={isAddLeadOpen} onOpenChange={(open) => {
+        if (createLeadInFlight.current) return;
+        if (!open) resetSharedPhoneForm();
+        setIsAddLeadOpen(open);
+      }}>
         <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Add Lead</DialogTitle><DialogDescription>Create a new lead for your pipeline.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{sharedPhoneSeed ? "Add another person" : "Add Lead"}</DialogTitle><DialogDescription>{sharedPhoneSeed ? "Only the contact number is copied. Enter the new patient's own details." : "Create a new lead for your pipeline."}</DialogDescription></DialogHeader>
           <form onSubmit={handleCreateLead} className="space-y-4">
-            <div className="space-y-2"><Label htmlFor="lead-name">Name</Label><Input id="lead-name" name="name" required autoComplete="name" /></div>
-            <div className="space-y-2"><Label htmlFor="lead-phone">Phone</Label><Input id="lead-phone" name="phone" type="tel" autoComplete="tel" /></div>
+            <div className="space-y-2"><Label htmlFor="lead-name">Name</Label><Input id="lead-name" name="name" required autoComplete="name" onChange={() => { setSharedPhoneConfirmation(null); sharedSeedRequest.current = null; }} /></div>
+            <div className="space-y-2"><Label htmlFor="lead-phone">Phone</Label><Input id="lead-phone" name="phone" type="tel" defaultValue={sharedPhoneSeed} autoComplete="tel" onChange={() => resetSharedPhoneForm()} /></div>
             <div className="space-y-2"><Label htmlFor="lead-email">Email</Label><Input id="lead-email" name="email" type="email" autoComplete="email" /></div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2"><Label htmlFor="lead-gender">Gender</Label><Input id="lead-gender" name="gender" /></div>
@@ -2914,7 +3002,22 @@ export function LeadsTable({
             <div className="space-y-2"><Label htmlFor="lead-status">Current status</Label><Select name="status" defaultValue="New"><SelectTrigger id="lead-status"><SelectValue /></SelectTrigger><SelectContent className="max-h-72 overflow-y-auto">{statuses.map((status) => <SelectItem key={status} value={status}>{leadStatusLabel(status)}</SelectItem>)}</SelectContent></Select><p className="text-xs text-slate-500">The selected status is saved as entered. The lead stays Fresh until someone opens it or records work.</p></div>
             <div className="space-y-2"><Label htmlFor="lead-remarks">Remarks</Label><Textarea id="lead-remarks" name="remarks" rows={3} /></div>
             <div className="space-y-2"><Label htmlFor="lead-follow-up-date">Next Follow-Up Date</Label><Input id="lead-follow-up-date" name="follow_up_date" type="date" className="w-full cursor-pointer" onClick={(event) => event.currentTarget.showPicker?.()} /></div>
-            <DialogFooter><Button type="button" variant="outline" onClick={() => setIsAddLeadOpen(false)}>Cancel</Button><Button type="submit" disabled={isCreatingLead}>{isCreatingLead ? "Adding…" : "Add Lead"}</Button></DialogFooter>
+            {(sharedPhoneConfirmation || sharedPhoneSeed) && (
+              <section className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" aria-labelledby="shared-phone-confirmation">
+                <p id="shared-phone-confirmation" className="font-medium" aria-live="polite">This phone number is already on another lead.</p>
+                <p>Confirm only for a different patient, such as a family member or referral. Existing records stay unchanged.</p>
+                <Button type="button" variant="outline" disabled={isCreatingLead} onClick={(event) => {
+                  const form = event.currentTarget.form;
+                  if (!form) return;
+                  if (sharedPhoneSeed) confirmSeededLead(form);
+                  else if (sharedPhoneConfirmation) void submitCreateLead(form, sharedPhoneConfirmation);
+                }}>{isCreatingLead ? "Adding…" : "Same number, different patient"}</Button>
+              </section>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={isCreatingLead} onClick={() => { resetSharedPhoneForm(); setIsAddLeadOpen(false); }}>Cancel</Button>
+              {!sharedPhoneSeed && <Button type="submit" disabled={isCreatingLead}>{isCreatingLead ? "Adding…" : "Add Lead"}</Button>}
+            </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
@@ -3829,6 +3932,13 @@ export function LeadsTable({
                   <span className="text-xs text-slate-400">Patient details and remarks can be edited on your assigned leads.</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs sm:col-span-2"><span className="rounded-full bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">Current: {leadStatusLabel(selectedLead.status)}</span>{selectedLead.intake_status && <span className="rounded-full bg-blue-50 px-2.5 py-1 font-medium text-blue-800 ring-1 ring-blue-200">At intake: {leadStatusLabel(selectedLead.intake_status)}</span>}</div>
+                {isAdmin && String(selectedLead.phone ?? "").replace(/\D/g, "").length >= 10 && (
+                  <div className="sm:col-span-2">
+                    <Button type="button" variant="outline" onClick={() => addAnotherPerson(selectedLead)}>
+                      <UserRoundPlus aria-hidden="true" /> Add another person
+                    </Button>
+                  </div>
+                )}
                 <div className="sm:col-span-2">{renderAppointmentDateInput(selectedLead)}</div>
                 <div className="sm:col-span-2"><Label htmlFor="drawer-follow-up-date">Next Follow-Up Date</Label><Input id="drawer-follow-up-date" type="date" className="w-full cursor-pointer" disabled={savingLeadIds.has(selectedLead.id)} onClick={(event) => event.currentTarget.showPicker?.()} value={toInputDateValue(selectedLead.follow_up_date)} onChange={(event) => void handleFollowUpChange(selectedLead, event.target.value)} /></div>
               </section>

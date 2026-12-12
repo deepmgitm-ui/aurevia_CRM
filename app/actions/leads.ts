@@ -1643,8 +1643,11 @@ export async function getTeamStats(): Promise<ActionResult<TeamStats>> {
   }
 }
 
+export type SharedLeadPhoneConfirmation = { requestId: string; confirmedPhone: string; confirmedName: string };
+
 export async function createLead(
   input: CreateLeadInput,
+  sharedPhone?: SharedLeadPhoneConfirmation,
 ): Promise<ActionResult<Lead>> {
   if (!input || typeof input !== "object" || typeof input.name !== "string" || !input.name.trim()) {
     return { success: false, error: "Lead name is required." };
@@ -1663,27 +1666,49 @@ export async function createLead(
     const { data: profile } = user
       ? await supabase.from("profiles").select("name, role").eq("id", user.id).single()
       : { data: null };
-    const { data, error } = await supabase
-      .from("leads")
-      .insert({
-        name: input.name.trim(),
-        phone: sanitizePhone(input.phone),
-        email: dashIfEmpty(input.email),
-        gender: dashIfEmpty(input.gender),
-        city: dashIfEmpty(input.city),
-        disease: dashIfEmpty(input.disease),
-        insurance_status: dashIfEmpty(input.insurance_status),
-        remarks: input.remarks?.trim() ?? "",
-        lead_date: dashIfEmpty(input.lead_date) === "-" ? todayDate() : dashIfEmpty(input.lead_date),
-        follow_up_date: dashIfEmpty(input.follow_up_date),
+    const leadFields = {
+      name: input.name.trim(),
+      phone: sanitizePhone(input.phone),
+      email: dashIfEmpty(input.email),
+      gender: dashIfEmpty(input.gender),
+      city: dashIfEmpty(input.city),
+      disease: dashIfEmpty(input.disease),
+      insurance_status: dashIfEmpty(input.insurance_status),
+      remarks: input.remarks?.trim() ?? "",
+      lead_date: dashIfEmpty(input.lead_date) === "-" ? todayDate() : dashIfEmpty(input.lead_date),
+      follow_up_date: dashIfEmpty(input.follow_up_date),
+      status,
+    };
+    const teamLead = profile?.role === "admin" || profile?.role === "manager";
+    if (sharedPhone !== undefined) {
+      if (!teamLead) return { success: false, error: "Only admins and managers can add a different patient on a shared number." };
+      if (!sharedPhone || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sharedPhone.requestId)
+        || sharedPhone.confirmedName !== leadFields.name
+        || !/^[0-9]{10}$/.test(leadFields.phone)
+        || sharedPhone.confirmedPhone !== leadFields.phone) {
+        return { success: false, error: "The name or phone changed. Check the current values and confirm again." };
+      }
+      const { data: sharedLead, error: sharedError } = await supabase.rpc("crm_create_manual_shared_phone_lead", {
+        p_request_id: sharedPhone.requestId,
+        p_confirmed_phone: sharedPhone.confirmedPhone,
+        p_confirmed_name: sharedPhone.confirmedName,
+        p_lead: leadFields,
+      });
+      if (sharedError || !sharedLead) {
+        return { success: false, error: sharedError && ["22023", "23505", "42501"].includes(sharedError.code)
+          ? sharedError.message : "Could not confirm the shared-number lead. Retry this confirmation or check the leads list." };
+      }
+      revalidatePath("/dashboard");
+      return { success: true, data: sharedLead as Lead };
+    }
+
+    const { data, error } = await supabase.from("leads").insert({
+        ...leadFields,
         source: "Manual",
         source_batch_id: randomUUID(),
-        source_batch_label: `Manual entry — ${input.name.trim()}`.slice(0, 240),
+        source_batch_label: ("Manual entry — " + leadFields.name).slice(0, 240),
         source_batch_created_at: new Date().toISOString(),
-        // Admin/manager-created leads should be assignable through the
-        // unassigned filter. Employee-created leads stay with their owner.
         assigned_to: profile?.role === "employee" ? dashIfEmpty(profile.name) : "-",
-        status,
       })
       .select()
       .single();
@@ -1696,7 +1721,7 @@ export async function createLead(
           : null;
         return {
           success: false,
-          code: "duplicate-phone",
+          code: teamLead && phoneIdentity.length === 10 ? "shared-phone-available" : "duplicate-phone",
           error: reviewError
             ? `This phone number already exists. No duplicate lead was added, but the review could not be saved: ${reviewError}`
             : "This phone number already exists. No duplicate lead was added; it has been sent to Duplicate Reviews for the admin.",
@@ -2931,7 +2956,24 @@ export async function restoreLeadDeletionBackup(
     }
 
     for (let index = 0; index < leadRows.length; index += 200) {
-      const chunk = leadRows.slice(index, index + 200).map((snapshot) => {
+      const snapshots = leadRows.slice(index, index + 200);
+      let sharedIds = new Set<string>();
+      if (viewerRole === "admin") {
+        const ids = snapshots.map((snapshot) => snapshot.id)
+          .filter((id): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id));
+        if (ids.length) {
+          const { data: verified, error: verificationError } = await supabase.rpc("crm_restore_verified_shared_phone_rows", {
+            p_backup_id: backupId,
+            p_lead_ids: ids,
+          });
+          // Older installations without shared contacts retain ordinary restores.
+          if (verificationError && verificationError.code !== "PGRST202") return restoreFailure(verificationError.message);
+          const recovered = (verified ?? []) as Array<{ lead_id: string; inserted: boolean }>;
+          sharedIds = new Set(recovered.map((row) => row.lead_id));
+          restored += recovered.filter((row) => row.inserted).length;
+        }
+      }
+      const chunk = snapshots.filter((snapshot) => !sharedIds.has(String(snapshot.id))).map((snapshot) => {
         // Stored generated columns must be recomputed by PostgreSQL on insert.
         const row = { ...snapshot };
         delete row.follow_up_day;
@@ -2942,6 +2984,7 @@ export async function restoreLeadDeletionBackup(
         if (row.lead_sequence_id == null) delete row.lead_sequence_id;
         return row;
       });
+      if (!chunk.length) continue;
       const { data: inserted, error: insertError } = await supabase
         .from("leads")
         .upsert(chunk, { onConflict: "id", ignoreDuplicates: true, defaultToNull: false })
@@ -3933,8 +3976,8 @@ export async function updateLeadDetails(
       }
     }
 
-    // Keep the phone number unique across leads, same rule as the import.
-    if (updates.phone) {
+    // Editing an already saved shared contact must not recheck unchanged numbers.
+    if (updates.phone && normalizePhoneDigits(updates.phone) !== normalizePhoneDigits(previousLead.phone ?? "")) {
       const { data: duplicate, error: duplicateError } = await supabase
         .from("leads")
         .select("id")
