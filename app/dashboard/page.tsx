@@ -92,6 +92,8 @@ export default async function DashboardPage({
           />}
 
           {leadsResult.success && <LeadsTable
+            key={`${clinicDate()}:${employeeStats.name}`}
+            filters={{ ...EMPTY_LEAD_FILTERS, month: currentMonth }}
             leads={leadsPage.leads}
             initialTotal={leadsPage.total}
             initialTotalPages={leadsPage.totalPages}
@@ -261,7 +263,7 @@ export default async function DashboardPage({
             <p className="mt-2 text-sm text-slate-500">Choose another date or open All my leads to continue working on your pipeline.</p>
           </div>
         ) : (
-        <LeadsTable key={`${work}-${day}-${selectedStatus}`} leads={leadsPage.leads} initialTotal={leadsPage.total} initialTotalPages={leadsPage.totalPages} workflowNow={new Date().toISOString()} filters={filters} role={viewer?.role ?? "employee"} viewerId={viewer?.id ?? ""} />
+        <LeadsTable key={`${today}-${work}-${day}-${selectedStatus}`} leads={leadsPage.leads} initialTotal={leadsPage.total} initialTotalPages={leadsPage.totalPages} workflowNow={new Date().toISOString()} filters={filters} role={viewer?.role ?? "employee"} viewerId={viewer?.id ?? ""} />
         )}
       </section>
     </div>

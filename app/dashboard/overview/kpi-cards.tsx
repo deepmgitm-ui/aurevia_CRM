@@ -17,7 +17,7 @@ import {
 
 import Link from "next/link";
 
-import { leadsHref } from "../lead-filters";
+import { leadsHref, type LeadListFilters } from "../lead-filters";
 import { MiniBars } from "./charts";
 import type { KpiCard, KpiKey } from "./analytics";
 
@@ -26,12 +26,11 @@ import type { KpiCard, KpiKey } from "./analytics";
  * (consultations = booked + attended + surgery, surgeries = surgery,
  * lost = lost). conversionRate is a ratio over all leads, so it stays inert.
  */
-const KPI_DRILL_HREF: Partial<Record<KpiKey, string>> = {
-  totalLeads: "/dashboard/leads",
-  consultationsBooked: leadsHref({ stage: "booked,attended,surgery" }),
-  surgeriesCompleted: leadsHref({ stage: "surgery" }),
-  lostLeads: leadsHref({ stage: "lost" }),
-  activeAgents: "/dashboard/agents",
+const KPI_LEAD_FILTERS: Partial<Record<KpiKey, Partial<LeadListFilters>>> = {
+  totalLeads: {},
+  consultationsBooked: { stage: "booked,attended,surgery" },
+  surgeriesCompleted: { stage: "surgery" },
+  lostLeads: { stage: "lost" },
 };
 
 const KPI_ICONS: Record<KpiKey, LucideIcon> = {
@@ -60,7 +59,7 @@ const KPI_SUBTITLES: Partial<Record<KpiKey, string>> = {
   conversionRate: "(Lead to Surgery)",
 };
 
-export function KpiCards({ kpis }: { kpis: KpiCard[] }) {
+export function KpiCards({ kpis, drillScope = {} }: { kpis: KpiCard[]; drillScope?: Partial<LeadListFilters> }) {
   return (
     <section aria-label="Key performance indicators" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       {kpis.map((kpi, index) => {
@@ -77,7 +76,8 @@ export function KpiCards({ kpis }: { kpis: KpiCard[] }) {
             : "text-rose-600";
         const cardClass = `crm-motion-in crm-card-interactive flex flex-col justify-between rounded-2xl border p-4 shadow-sm ${tone.card}`;
         const motionStyle = { animationDelay: `${index * 45}ms` };
-        const drillHref = KPI_DRILL_HREF[kpi.key];
+        const leadFilters = KPI_LEAD_FILTERS[kpi.key];
+        const drillHref = leadFilters ? leadsHref({ ...drillScope, ...leadFilters }) : kpi.key === "activeAgents" ? "/dashboard/agents" : undefined;
         const body = (
           <>
             <div className="flex items-start gap-3">

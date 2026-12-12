@@ -64,16 +64,30 @@ export function applyAssignmentDayFilter<Q extends DailyQuery<Q>>(query: Q, day:
   return query.gte("assigned_at", window.from).lt("assigned_at", window.to);
 }
 
-/** Fresh means an untouched lead received during today's India clinic date. */
-export function applyDailyFreshLeadFilter<Q extends DailyQuery<Q>>(query: Q, now: Date | number = Date.now()): Q {
-  const { from, to } = clinicDayBounds(now);
-  return query.eq("workflow_bucket", "fresh").gte("fresh_pending_since", from).lt("fresh_pending_since", to);
+// Match the dashboard summary: prefer the pending clock, then the legacy
+// assignment clock, then the original intake timestamp.
+function untouchedClockExpression(to: string, from?: string): string {
+  const windowFor = (column: string) => [
+    ...(from ? [`${column}.gte.${from}`] : []),
+    `${column}.lt.${to}`,
+  ];
+  return [
+    from ? `and(${windowFor("fresh_pending_since").join(",")})` : windowFor("fresh_pending_since")[0],
+    `and(fresh_pending_since.is.null,${windowFor("assigned_fresh_since").join(",")})`,
+    `and(fresh_pending_since.is.null,assigned_fresh_since.is.null,${windowFor("created_at").join(",")})`,
+  ].join(",");
 }
 
-/** New means untouched leads received before today's India clinic date. */
+/** Fresh means an untouched lead during today's India clinic date. */
+export function applyDailyFreshLeadFilter<Q extends DailyQuery<Q>>(query: Q, now: Date | number = Date.now()): Q {
+  const { from, to } = clinicDayBounds(now);
+  return query.eq("workflow_bucket", "fresh").or(untouchedClockExpression(to, from));
+}
+
+/** New means an untouched lead from before today's India clinic date. */
 export function applyUntouchedNewLeadFilter<Q extends DailyQuery<Q>>(query: Q, now: Date | number = Date.now()): Q {
   const { from } = clinicDayBounds(now);
-  return query.eq("workflow_bucket", "fresh").lt("fresh_pending_since", from);
+  return query.eq("workflow_bucket", "fresh").or(untouchedClockExpression(from));
 }
 
 export interface LeadWorkflowFields {

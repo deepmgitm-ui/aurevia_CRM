@@ -16,6 +16,7 @@ import {
   ALL_FILTER_VALUE,
   applyFilters,
   buildDashboardMetrics,
+  canonicalTreatment,
   collectFilterOptions,
   effectiveRange,
   emptyFilters,
@@ -123,6 +124,14 @@ export function OverviewDashboard({
   const isSample = false;
   const filteredRows = useMemo(() => applyFilters(rows, filters), [rows, filters]);
   const metrics = useMemo(()=>buildDashboardMetrics(filteredRows,employees,effectiveRange(range,filters)),[filteredRows,employees,range,filters]);
+  const drillScope = {
+    dateFrom: filters.from,
+    dateTo: filters.to,
+    city: filters.city === ALL_FILTER_VALUE ? "" : filters.city,
+    source: filters.source === ALL_FILTER_VALUE ? "" : filters.source,
+    assigned: filters.agent === ALL_FILTER_VALUE ? "" : filters.agent,
+  };
+  const kpiDrillScope = { ...drillScope, treatment: filters.treatment === ALL_FILTER_VALUE ? "" : canonicalTreatment(filters.treatment).key };
   const options: FilterOptions = useMemo(()=>collectFilterOptions(rows),[rows]);
 
   const trendData = useMemo(() => bucketTrend(metrics.trend, granularity), [metrics.trend, granularity]);
@@ -175,7 +184,7 @@ export function OverviewDashboard({
 
       <DashboardGreeting name={viewer?.name} role={viewer?.role} gender={viewer?.gender} />
 
-      <KpiCards kpis={metrics.kpis} />
+      <KpiCards kpis={metrics.kpis} drillScope={kpiDrillScope} />
 
       <FilterBar filters={filters} options={options} isSample={isSample} onChange={updateFilter} onReset={resetFilters} />
 
@@ -233,7 +242,7 @@ export function OverviewDashboard({
             </Select>
           }
         >
-          <PipelineDetail data={pipelineData} series={pickedSeries} />
+          <PipelineDetail data={pipelineData} series={pickedSeries} filters={drillScope} />
           <TreatmentCoverageNote coverage={metrics.treatmentCoverage} />
         </ChartCard>
       </div>
@@ -251,7 +260,7 @@ export function OverviewDashboard({
             </Link>
           }
         >
-          <CitiesChart rows={metrics.cities} />
+          <CitiesChart rows={metrics.cities} drillScope={kpiDrillScope} />
         </ChartCard>
 
         <ChartCard
@@ -266,7 +275,7 @@ export function OverviewDashboard({
             </Link>
           }
         >
-          <SourcesChart rows={metrics.sources} />
+          <SourcesChart rows={metrics.sources} drillScope={kpiDrillScope} />
         </ChartCard>
       </div>
     </div>

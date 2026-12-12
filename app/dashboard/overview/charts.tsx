@@ -23,7 +23,7 @@ import {
   YAxis,
 } from "recharts";
 
-import { leadsHref } from "../lead-filters";
+import { leadsHref, type LeadListFilters } from "../lead-filters";
 import {
   formatNumber,
   TREATMENT_COLORS,
@@ -377,7 +377,7 @@ function CategoryBarChart({
   );
 }
 
-export function CitiesChart({ rows }: { rows: BreakdownRow[] }) {
+export function CitiesChart({ rows, drillScope = {} }: { rows: BreakdownRow[]; drillScope?: Partial<LeadListFilters> }) {
   const router = useRouter();
   return (
     <CategoryBarChart
@@ -385,13 +385,13 @@ export function CitiesChart({ rows }: { rows: BreakdownRow[] }) {
       dataKey="surgeries"
       colors={CATEGORY_COLORS}
       onRowClick={(row) => {
-        if (row.label && row.label !== "-") router.push(leadsHref({ city: row.label }));
+        if (row.label && row.label !== "-") router.push(leadsHref({ ...drillScope, city: row.label, stage: "surgery" }));
       }}
     />
   );
 }
 
-export function SourcesChart({ rows }: { rows: BreakdownRow[] }) {
+export function SourcesChart({ rows, drillScope = {} }: { rows: BreakdownRow[]; drillScope?: Partial<LeadListFilters> }) {
   const router = useRouter();
   return (
     <CategoryBarChart
@@ -400,7 +400,7 @@ export function SourcesChart({ rows }: { rows: BreakdownRow[] }) {
       colors={CATEGORY_COLORS}
       wrapLabels
       onRowClick={(row) => {
-        if (row.label && row.label !== "-") router.push(leadsHref({ source: row.label }));
+        if (row.label && row.label !== "-") router.push(leadsHref({ ...drillScope, source: row.label }));
       }}
     />
   );

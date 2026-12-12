@@ -14,6 +14,7 @@ import { DashboardStats } from "../dashboard-stats";
 import {
   describeActiveFilters,
   hasLeadFilters,
+  leadsHref,
   parseLeadFilters,
 } from "../lead-filters";
 import { LeadsTable } from "../leads-table";
@@ -33,8 +34,10 @@ export default async function LeadsPage({
   const today = clinicDate();
   const parsedFilters = parseLeadFilters(params);
   const filters = parsedFilters;
-  const initialOpenLeadId = typeof params.openLead === "string" ? params.openLead : "";
-  const focusedLeadId = typeof params.focusLead === "string" ? params.focusLead : "";
+  const leadId = (value: string | string[] | undefined) =>
+    typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : "";
+  const initialOpenLeadId = leadId(params.openLead);
+  const focusedLeadId = leadId(params.focusLead);
   const isFiltered = hasLeadFilters(filters);
   const activeChips = isFiltered ? describeActiveFilters(filters) : [];
 
@@ -46,11 +49,15 @@ export default async function LeadsPage({
     getTeamStats(),
     getLeadPipelineSummary(filters.assigned),
     getDailyWorkCounts(today),
-    focusedLeadId ? getLeadsPage(1, 1, "", "", "", {}, [focusedLeadId]) : Promise.resolve(null),
+    initialOpenLeadId || focusedLeadId
+      ? getLeadsPage(1, 2, "", "", "", {}, [...new Set([initialOpenLeadId, focusedLeadId].filter(Boolean))])
+      : Promise.resolve(null),
   ]);
   const viewer = viewerResult.success ? viewerResult.data : null;
   const leadsPage = leadsResult.success ? leadsResult.data : { leads: [], total: 0, totalPages: 1 };
-  const focusedLead = focusedLeadResult?.success ? focusedLeadResult.data.leads[0] ?? null : null;
+  const requestedRows = focusedLeadResult?.success ? focusedLeadResult.data.leads : [];
+  const focusedLead = requestedRows.find((row) => row.id === focusedLeadId) ?? null;
+  const openLead = requestedRows.find((row) => row.id === initialOpenLeadId) ?? null;
   const team = teamResult.success ? teamResult.data : null;
   const canViewAssignments = viewer?.role === "admin" || viewer?.role === "manager";
   const pipelineSummary = employeeSummaryResult.success ? employeeSummaryResult.data : null;
@@ -91,6 +98,9 @@ export default async function LeadsPage({
         showTotal={viewer?.role !== "employee"}
         showPreviousMonthAppointments={!filters.assigned}
       />}
+      {viewer && params.openLead && !openLead && (
+        <Alert severity="warning">This lead is unavailable or you do not have access.</Alert>
+      )}
       {viewer && !dailyNewLeadsResult.success && !filters.assigned && (
         <Alert severity="warning">Today’s new lead count is temporarily unavailable. Reload this page to try again.</Alert>
       )}
@@ -128,7 +138,7 @@ export default async function LeadsPage({
             </p>
           </div>
           <Link
-            href="/dashboard/leads?month=all"
+            href={leadsHref({ assigned: filters.assigned, allMonths: true })}
             className="inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-medium text-amber-900 shadow-sm transition-colors hover:bg-amber-100"
           >
             <X className="size-4" aria-hidden="true" />
@@ -140,13 +150,14 @@ export default async function LeadsPage({
           and refetches page 1 of the new result set. */}
       {viewer && leadsResult.success && <section id="lead-list" className="scroll-mt-6" aria-label="Matching leads">
         <LeadsTable
-          key={`${JSON.stringify(filters)}:${focusedLeadId}`}
+          key={`${today}:${JSON.stringify(filters)}:${focusedLeadId}`}
           leads={leadsPage.leads}
           initialTotal={leadsPage.total}
           initialTotalPages={leadsPage.totalPages}
           workflowNow={new Date().toISOString()}
           initialOpenLeadId={initialOpenLeadId}
-          initialFocusedLead={focusedLead}
+          initialOpenLead={openLead}
+          initialFocusedLead={isFiltered ? null : focusedLead}
           role={viewer?.role ?? "employee"}
           viewerId={viewer?.id ?? ""}
           filters={filters}

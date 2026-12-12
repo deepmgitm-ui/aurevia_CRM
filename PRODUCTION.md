@@ -414,3 +414,19 @@ check application, database and hosting logs before changing permissions.
 
 When adding a feature later, append a row here and update the relevant behavior
 contract and code-map entry in the same change.
+
+
+## Lead totals, clinic time, and permanent numbering
+
+- The clinic clock is **Asia/Kolkata (IST)**. An untouched lead is **Fresh** for
+  its clinic day and **New** from the next clinic midnight if still untouched.
+  Use the pending timestamp, then the legacy assignment timestamp, then intake.
+- Lead Source and Date filters query all matching records before pagination.
+  Dashboard links preserve the applicable date, city, source and agent filters.
+  An unavailable query is not the same as an empty result.
+- **Lead ID** is permanent. Gaps after deletion, retries, and imports are normal;
+  never reset or resequence to make displayed numbers consecutive.
+- Recent Deletions restores the original permanent ID when it was present in the
+  snapshot. Generated columns are recalculated. If lead history or completion
+  cannot be restored, retry the same backup; successfully restored rows are not
+  inserted twice.

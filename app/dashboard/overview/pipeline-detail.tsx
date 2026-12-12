@@ -7,7 +7,7 @@
 // The old behaviour (navigate to a filtered list) stays one click away.
 // ---------------------------------------------------------------------------
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Loader2, Users } from "lucide-react";
 
@@ -43,25 +43,37 @@ export function PipelineDetail({
   const [segment, setSegment] = useState<SegmentSelection | null>(null);
   const [patients, setPatients] = useState<Lead[]>([]);
   const [loadingPatients, setLoadingPatients] = useState(false);
+  const [listError, setListError] = useState(false);
+  const listRequest = useRef(0);
   const [segmentTotal, setSegmentTotal] = useState(0);
   const [openLeadId, setOpenLeadId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   async function loadSegment(selection: SegmentSelection) {
+    const request = ++listRequest.current;
     setSegment(selection);
     setPatients([]);
     setSegmentTotal(0);
+    setListError(false);
     setLoadingPatients(true);
-    const response = await getLeadsPage(1, 50, "", "", "", {
-      stage: selection.stageKey,
-      treatment: selection.treatmentKey,
-      except: selection.except,
-      ...filters,
-    });
-    setLoadingPatients(false);
-    if (response.success) {
-      setPatients(response.data.leads);
-      setSegmentTotal(response.data.total);
+    try {
+      const response = await getLeadsPage(1, 50, "", "", "", {
+        ...filters,
+        stage: selection.stageKey,
+        treatment: selection.treatmentKey,
+        except: selection.except,
+      });
+      if (request !== listRequest.current) return;
+      if (response.success) {
+        setPatients(response.data.leads);
+        setSegmentTotal(response.data.total);
+      } else {
+        setListError(true);
+      }
+    } catch {
+      if (request === listRequest.current) setListError(true);
+    } finally {
+      if (request === listRequest.current) setLoadingPatients(false);
     }
   }
 
@@ -83,7 +95,7 @@ export function PipelineDetail({
     <>
       <PipelineChart data={data} series={series} onSegmentClick={(detail) => void loadSegment(detail)} />
 
-      <Dialog open={segment !== null} onOpenChange={(open) => (open ? undefined : setSegment(null))}>
+      <Dialog open={segment !== null} onOpenChange={(open) => { if (!open) { listRequest.current += 1; setSegment(null); } }}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -93,7 +105,7 @@ export function PipelineDetail({
             <DialogDescription>
               {loadingPatients
                 ? "Loading patients in this segment…"
-                : `${segmentTotal.toLocaleString()}  patients in this segment — click a name to view and edit it.`}
+                : listError ? "Lead count is unavailable." : `${segmentTotal.toLocaleString()} patients in this segment — click a name to view and edit it.`}
             </DialogDescription>
           </DialogHeader>
 
@@ -103,7 +115,11 @@ export function PipelineDetail({
             </p>
           )}
 
-          {!loadingPatients && patients.length === 0 && (
+          {!loadingPatients && listError && (
+            <p role="alert" className="py-6 text-center text-sm text-amber-800">The lead list could not be loaded. Reopen this segment or use the Leads table below.</p>
+          )}
+
+          {!loadingPatients && !listError && patients.length === 0 && (
             <p className="py-6 text-center text-sm text-slate-500">No patients in this segment.</p>
           )}
 

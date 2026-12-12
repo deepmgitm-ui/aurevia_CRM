@@ -4,8 +4,8 @@ import { LEAD_STATUS_OPTIONS, leadStatusLabel } from "@/lib/lead-status";
 import type { LeadListFilters } from "../lead-filters";
 
 const BUCKET_OPTIONS = [
-  ["new", "New · waiting for first contact"],
-  ["fresh", "Fresh · untouched 24 hours or more"],
+  ["new", "New · untouched from earlier days"],
+  ["fresh", "Fresh · untouched today (IST)"],
   ["followup", "Follow Up Work"],
   ["opdBooked", "OPD Booked"],
   ["opdDone", "OPD Done"],
