@@ -71,3 +71,17 @@ Configure the server-only values and Meta Developer settings in [Meta lead setup
 - The current Supabase Free plan has leaked-password protection disabled. Supabase offers this Auth feature on Pro and above; after an approved upgrade, enable it in Auth password settings. It is not changed by SQL migrations.
 - Take a regular database export and practice restoring it to a separate test project before depending on it as a recovery plan. Settings' lead-recovery snapshots are not a full database backup.
 - Re-run Supabase security and performance advisors after database migrations. Review each `SECURITY DEFINER` grant individually; do not revoke application RPC permissions broadly without checking role behavior.
+
+### Two different patients using one contact number
+
+An admin or manager can open an existing lead and choose **Add another person**,
+or start in **Add Lead** and confirm **Same number, different patient** after a
+duplicate check. Only the phone is prefilled. Enter the new patient's details
+without copying their relative's clinical information. The saved lead has its
+own permanent ID; **Open new lead** offers the usual OPD/IPD visit options.
+
+Website, Meta and imports still block duplicates as before. Same-phone reviews
+cannot overwrite a patient's details when the phone maps to multiple leads, and
+confirmed separate contacts cannot be merged using the duplicate merge tool.
+An admin can restore the exact verified deletion backup via **Recent
+Deletions**, preserving its permanent number and activity.
