@@ -41,10 +41,10 @@ export function SeasonalLogo({
 
   return (
     <Image
-      src={isChristmas ? "/christmas-logo-framed.svg" : "/logo.png"}
+      src={isChristmas ? "/christmas-logo.png" : "/logo.png"}
       alt={alt}
-      width={isChristmas ? 1074 : width}
-      height={isChristmas ? 584 : height}
+      width={isChristmas ? 1026 : width}
+      height={isChristmas ? 524 : height}
       sizes={sizes}
       preload={priority}
       className={`${className ?? ""}${season === "christmas" ? " aurevia-christmas-logo" : ""}${season === "frost" ? " aurevia-frost-logo" : ""}`}
