@@ -30,6 +30,7 @@ export function SeasonalLogo({
   sizes?: string;
 }) {
   const [season, setSeason] = useState<Season>("off");
+  const isChristmas = season === "christmas";
 
   useEffect(() => {
     const update = () => setSeason(getSeason());
@@ -40,10 +41,10 @@ export function SeasonalLogo({
 
   return (
     <Image
-      src={season === "christmas" ? "/christmas-logo.png" : "/logo.png"}
+      src={isChristmas ? "/christmas-logo-framed.svg" : "/logo.png"}
       alt={alt}
-      width={width}
-      height={height}
+      width={isChristmas ? 1074 : width}
+      height={isChristmas ? 584 : height}
       sizes={sizes}
       preload={priority}
       className={`${className ?? ""}${season === "christmas" ? " aurevia-christmas-logo" : ""}${season === "frost" ? " aurevia-frost-logo" : ""}`}
