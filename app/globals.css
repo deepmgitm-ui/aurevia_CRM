@@ -564,3 +564,50 @@
   .seasonal-sky { display: none; }
   .aurevia-frost-logo { filter: drop-shadow(0 0 1px #d9f2ff); }
 }
+
+.aurevia-christmas-logo {
+  transform: scale(0.9);
+  transform-origin: center;
+}
+
+.seasonal-sky {
+  perspective: 900px;
+  transform-style: preserve-3d;
+}
+
+.seasonal-sky::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: radial-gradient(ellipse 190px 190px at var(--pointer-x, 50%) var(--pointer-y, 32%), rgb(255 255 255 / 25%), transparent 100%);
+  opacity: 0.75;
+  transition: opacity 180ms ease;
+}
+
+.seasonal-snowflake {
+  background: radial-gradient(circle at 32% 25%, #fff 0 12%, #f8fdff 25%, #c9e8fb 58%, #83bce0 82%, #fff 100%);
+  box-shadow:
+    inset -1px -2px 3px rgb(64 123 165 / 28%),
+    inset 1px 1px 3px rgb(255 255 255 / 95%),
+    0 2px 5px rgb(81 137 177 / 30%),
+    0 0 8px rgb(255 255 255 / 85%);
+  transform-style: preserve-3d;
+}
+
+.seasonal-snowflake::after {
+  position: absolute;
+  inset: 14%;
+  border: 1px solid rgb(255 255 255 / 75%);
+  border-radius: 50%;
+  content: "";
+  box-shadow: 0 0 5px rgb(255 255 255 / 90%);
+}
+
+.seasonal-hat {
+  filter: drop-shadow(0 4px 4px rgb(30 64 89 / 30%)) drop-shadow(0 0 5px rgb(255 255 255 / 55%));
+  transform-style: preserve-3d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurevia-christmas-logo { transform: none; }
+}
