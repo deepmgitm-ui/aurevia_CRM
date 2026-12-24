@@ -30,7 +30,6 @@ export function SeasonalLogo({
   sizes?: string;
 }) {
   const [season, setSeason] = useState<Season>("off");
-  const skyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const update = () => setSeason(getSeason());
@@ -71,6 +70,7 @@ const hats = [
 
 export function SeasonalEffects() {
   const [season, setSeason] = useState<Season>("off");
+  const skyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const update = () => setSeason(getSeason());
