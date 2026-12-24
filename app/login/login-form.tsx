@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useEffect } from "react";
-import Image from "next/image";
 import Link from "next/link";
+import { SeasonalLogo } from "@/components/seasonal-effects";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -49,8 +49,7 @@ export function LoginForm({ redirectTo, dayEnded = false }: LoginFormProps) {
     <main className="flex min-h-full w-full min-w-0 flex-1 items-center justify-center bg-muted/30 px-4 py-12">
       <Card className="w-full min-w-0 max-w-md shadow-lg">
         <CardHeader className="items-center gap-2 text-center">
-          <Image
-            src="/logo.png"
+          <SeasonalLogo
             alt="Aurevia Healthcare"
             width={1693}
             height={929}

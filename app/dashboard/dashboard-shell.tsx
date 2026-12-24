@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
+import { SeasonalLogo } from "@/components/seasonal-effects";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   CheckSquare,
@@ -73,8 +73,7 @@ function BrandLogo({
   preload?: boolean;
 }) {
   return (
-    <Image
-      src="/logo.png"
+    <SeasonalLogo
       alt="Aurevia CRM Logo"
       width={1693}
       height={929}

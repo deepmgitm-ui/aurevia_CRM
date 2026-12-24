@@ -514,3 +514,53 @@
     @apply font-sans;
   }
 }
+
+@keyframes aurevia-snowfall {
+  from { transform: translate3d(0, -8vh, 0) rotate(0deg); }
+  to { transform: translate3d(var(--snow-drift), 108vh, 0) rotate(300deg); }
+}
+
+@keyframes aurevia-hatfall {
+  from { transform: translate3d(0, -12vh, 0) rotate(-18deg); }
+  to { transform: translate3d(30px, 110vh, 0) rotate(380deg); }
+}
+
+.seasonal-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.seasonal-snowflake,
+.seasonal-hat {
+  position: absolute;
+  top: -7vh;
+  display: block;
+  animation-name: aurevia-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  filter: drop-shadow(0 1px 2px rgb(71 85 105 / 24%));
+}
+
+.seasonal-snowflake {
+  border-radius: 50%;
+  background: rgb(255 255 255 / 88%);
+  box-shadow: 0 0 5px rgb(255 255 255 / 75%);
+}
+
+.seasonal-hat {
+  height: auto;
+  animation-name: aurevia-hatfall;
+}
+
+.aurevia-frost-logo {
+  filter: drop-shadow(0 0 1px #d9f2ff) drop-shadow(0 0 4px rgb(147 210 244 / 65%));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seasonal-sky { display: none; }
+  .aurevia-frost-logo { filter: drop-shadow(0 0 1px #d9f2ff); }
+}

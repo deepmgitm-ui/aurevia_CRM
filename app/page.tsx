@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { SeasonalLogo } from "@/components/seasonal-effects";
 import { ArrowRight, CalendarDays, ChartNoAxesCombined, ClipboardList, UsersRound } from "lucide-react";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
@@ -70,7 +70,7 @@ export default async function Home() {
       />
       <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
         <Link href="/" className="flex items-center gap-3" aria-label="Aurevia CRM home">
-          <Image src="/logo.png" alt="Aurevia" width={42} height={42} priority className="size-10 rounded-xl object-contain" />
+          <SeasonalLogo alt="Aurevia" width={42} height={42} priority className="size-10 rounded-xl object-contain" />
           <span className="text-lg font-semibold tracking-tight">Aurevia <span className="font-normal text-blue-700">CRM</span></span>
         </Link>
         <Link href="/login" className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-300 hover:text-blue-800">
