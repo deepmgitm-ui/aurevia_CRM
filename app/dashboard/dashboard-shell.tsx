@@ -78,7 +78,7 @@ function BrandLogo({
       width={1693}
       height={929}
       sizes={sizes}
-      preload={preload}
+      priority={preload}
       className={className}
     />
   );
