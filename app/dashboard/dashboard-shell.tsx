@@ -146,7 +146,7 @@ function Sidebar({ profile, pendingDeletionReviews }: { profile: DashboardProfil
     <aside className="hidden w-[232px] shrink-0 border-r border-slate-200 bg-white lg:flex lg:flex-col">
       <div className="flex h-[5.5rem] items-center justify-center border-b border-slate-100 px-4">
         <div className="relative h-[76px] w-full max-w-[200px] overflow-hidden">
-          <BrandLogo className="h-full w-full object-cover bg-transparent" preload />
+          <BrandLogo className="h-full w-full object-contain bg-transparent" preload />
         </div>
       </div>
       <div className="flex-1 overflow-y-auto px-3 py-5">
@@ -186,7 +186,7 @@ function MobileNavigation({ profile, pendingDeletionReviews }: { profile: Dashbo
         <SheetHeader className="crm-glass-detail-header border-b border-slate-200 px-6 py-5">
           <SheetTitle className="flex items-center justify-center">
             <div className="relative h-[76px] w-full max-w-[200px] overflow-hidden">
-              <BrandLogo className="h-full w-full object-cover bg-transparent" sizes="200px" />
+              <BrandLogo className="h-full w-full object-contain bg-transparent" sizes="200px" />
             </div>
           </SheetTitle>
         </SheetHeader>
