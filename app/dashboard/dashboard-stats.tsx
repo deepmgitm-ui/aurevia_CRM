@@ -52,6 +52,7 @@ export function DashboardStats({
   showTotal,
   showPreviousMonthAppointments = true,
   appointmentMonth,
+  filterParams,
 }: {
   summary: LeadPipelineCardsSummary;
   assignedTo?: string;
@@ -59,6 +60,7 @@ export function DashboardStats({
   showTotal?: boolean;
   showPreviousMonthAppointments?: boolean;
   appointmentMonth?: string;
+  filterParams?: Record<string, string | string[] | undefined>;
 }) {
   const router = useRouter();
   useEffect(() => {
@@ -101,6 +103,15 @@ export function DashboardStats({
   ];
   const currentAppointmentMonth = appointmentMonth || summary.appointmentPeriod.from.slice(0, 7);
   const selectedAppointmentLabel = monthlyAppointmentLabel(summary.appointmentPeriod);
+  const currentMonth = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+  }).format(new Date());
+  const preservedFilterEntries = Object.entries(filterParams ?? {}).flatMap(([key, value]) => {
+    if (key === "appointmentMonth" || key === "page" || value === undefined) return [];
+    return (Array.isArray(value) ? value : [value]).map((item, index) => ({ key: `${key}-${index}`, name: key, value: item }));
+  });
   const previousAppointmentMonth = summary.previousMonthAppointmentPeriod.from.slice(0, 7);
   const previousMonthLabel = summary.previousMonthAppointmentPeriod.from
     ? monthlyAppointmentLabel(summary.previousMonthAppointmentPeriod)
@@ -133,9 +144,19 @@ export function DashboardStats({
         <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-8">{statusCards.map((card, index) => renderCard(card, index, true))}</div>
       </section>
       <section aria-label="Monthly appointment counts" className="space-y-2">
-        <div>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
           <h2 className="text-sm font-semibold text-slate-800">Monthly appointment counts</h2>
           <p className="mt-1 text-xs text-slate-500">{selectedAppointmentLabel} appointment totals{showPreviousMonthAppointments ? ", with the previous month for comparison." : "."}</p>
+          </div>
+          <form action="/dashboard/leads" method="get" className="flex items-end gap-2">
+            {preservedFilterEntries.map((entry) => <input key={entry.key} type="hidden" name={entry.name} value={entry.value} />)}
+            <label className="text-xs font-medium text-slate-700">
+              Month
+              <input aria-label="Choose OPD and IPD month" className="mt-1 block min-h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 shadow-sm outline-none focus-visible:border-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600/20" type="month" name="appointmentMonth" defaultValue={appointmentMonth || currentMonth} />
+            </label>
+            <button type="submit" className="min-h-9 rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Apply</button>
+          </form>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {monthlyAppointmentCards.map((card) => (

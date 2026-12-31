@@ -98,6 +98,7 @@ export default async function LeadsPage({
         showTotal={viewer?.role !== "employee"}
         showPreviousMonthAppointments={!filters.assigned}
         appointmentMonth={filters.appointmentMonth}
+        filterParams={params}
       />}
       {viewer && params.openLead && !openLead && (
         <Alert severity="warning">This lead is unavailable or you do not have access.</Alert>
