@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { Pause, Play, X } from "lucide-react";
 
 const fireworks = [
   { left: "15%", top: "20%", delay: "0ms", color: "#e4b84f" },
@@ -14,7 +14,8 @@ const fireworks = [
 export function NewYearCelebration() {
   const [active, setActive] = useState(false);
   const [visible, setVisible] = useState(true);
-  const [showFireworks, setShowFireworks] = useState(false);
+  const [fireworksPaused, setFireworksPaused] = useState(false);
+  const [fireworkCycle, setFireworkCycle] = useState(0);
 
   useEffect(() => {
     let timer: number;
@@ -28,19 +29,7 @@ export function NewYearCelebration() {
 
       if (inWindow && !celebrated) {
         celebrated = true;
-        let firstVisit = true;
-        try {
-          const key = `aurevia-new-year-v3-${today.getFullYear()}`;
-          firstVisit = !sessionStorage.getItem(key);
-          if (firstVisit) sessionStorage.setItem(key, "seen");
-        } catch {
-          // Keep the seasonal greeting available when browser storage is disabled.
-        }
-
-        if (firstVisit && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          setShowFireworks(true);
-          window.setTimeout(() => setShowFireworks(false), 4_400);
-        }
+        setFireworkCycle((cycle) => cycle + 1);
       }
 
       timer = window.setTimeout(update, new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime() - today.getTime());
@@ -50,14 +39,20 @@ export function NewYearCelebration() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  useEffect(() => {
+    if (!active || !visible || fireworksPaused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => setFireworkCycle((cycle) => cycle + 1), 10_000);
+    return () => window.clearInterval(timer);
+  }, [active, visible, fireworksPaused]);
+
   if (!active) return null;
 
   return (
     <>
-      {showFireworks && (
+      {visible && !fireworksPaused && (
         <div className="new-year-fireworks" aria-hidden="true">
           {fireworks.map(({ left, top, delay, color }, index) => (
-            <svg key={index} className="new-year-firework" viewBox="0 0 120 120" style={{ left, top, animationDelay: delay, color }}>
+            <svg key={`${index}-${fireworkCycle}`} className="new-year-firework" viewBox="0 0 120 120" style={{ left, top, animationDelay: delay, color }}>
               <circle className="new-year-firework-ring" cx="60" cy="60" r="29" fill="none" stroke="currentColor" strokeWidth="0.7" />
               <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                 {Array.from({ length: 16 }, (_, ray) => (
@@ -75,6 +70,16 @@ export function NewYearCelebration() {
           <span className="new-year-mark" aria-hidden="true">✦</span>
           <span className="new-year-title">Happy New Year!</span>
           <span className="new-year-year">{new Date().getFullYear()}</span>
+          <button
+            type="button"
+            onClick={() => {
+              if (fireworksPaused) setFireworkCycle((cycle) => cycle + 1);
+              setFireworksPaused((paused) => !paused);
+            }}
+            aria-label={fireworksPaused ? "Play fireworks" : "Pause fireworks"}
+          >
+            {fireworksPaused ? <Play className="size-4" aria-hidden="true" /> : <Pause className="size-4" aria-hidden="true" />}
+          </button>
           <button type="button" onClick={() => setVisible(false)} aria-label="Dismiss New Year greeting">
             <X className="size-4" aria-hidden="true" />
           </button>
