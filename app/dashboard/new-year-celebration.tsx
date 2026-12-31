@@ -1,18 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Pause, Play, X } from "lucide-react";
+import { X } from "lucide-react";
 
-const pieces = [
-  ["4%", "#10b981", "0s"], ["12%", "#fbbf24", "1.4s"], ["21%", "#34d399", "3.1s"],
-  ["31%", "#f59e0b", "0.8s"], ["43%", "#6ee7b7", "2.4s"], ["55%", "#fbbf24", "4s"],
-  ["66%", "#10b981", "1.9s"], ["76%", "#34d399", "3.6s"], ["87%", "#f59e0b", "0.3s"], ["96%", "#6ee7b7", "2.8s"],
+const fireworks = [
+  { left: "16%", top: "16%", delay: "0ms", color: "#c58b27" },
+  { left: "83%", top: "28%", delay: "320ms", color: "#078767" },
+  { left: "72%", top: "72%", delay: "640ms", color: "#d6a63b" },
 ] as const;
 
 export function NewYearCelebration() {
   const [active, setActive] = useState(false);
   const [visible, setVisible] = useState(true);
-  const [rainPaused, setRainPaused] = useState(false);
+  const [showFireworks, setShowFireworks] = useState(false);
 
   useEffect(() => {
     let timer: number;
@@ -28,7 +28,7 @@ export function NewYearCelebration() {
         celebrated = true;
         let firstVisit = true;
         try {
-          const key = `aurevia-new-year-${today.getFullYear()}`;
+          const key = `aurevia-new-year-v2-${today.getFullYear()}`;
           firstVisit = !sessionStorage.getItem(key);
           if (firstVisit) sessionStorage.setItem(key, "seen");
         } catch {
@@ -36,18 +36,8 @@ export function NewYearCelebration() {
         }
 
         if (firstVisit && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          void import("canvas-confetti").then((module) => {
-            const confetti = typeof module === "function" ? module : module.default;
-            confetti({
-              particleCount: 110,
-              spread: 85,
-              startVelocity: 38,
-              origin: { y: 0.58 },
-              colors: ["#047857", "#10b981", "#f59e0b", "#fbbf24", "#ffffff"],
-              disableForReducedMotion: true,
-              zIndex: 60,
-            });
-          }).catch(() => undefined);
+          setShowFireworks(true);
+          window.setTimeout(() => setShowFireworks(false), 2_800);
         }
       }
 
@@ -62,23 +52,27 @@ export function NewYearCelebration() {
 
   return (
     <>
-      <div className={`new-year-rain${rainPaused ? " is-paused" : ""}`} aria-hidden="true">
-        {pieces.map(([left, color, delay], index) => (
-          <span key={index} style={{ left, backgroundColor: color, animationDelay: delay }} />
-        ))}
-      </div>
+      {showFireworks && (
+        <div className="new-year-fireworks" aria-hidden="true">
+          {fireworks.map(({ left, top, delay, color }, index) => (
+            <svg key={index} className="new-year-firework" viewBox="0 0 100 100" style={{ left, top, animationDelay: delay, color }}>
+              <g stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                {Array.from({ length: 10 }, (_, ray) => (
+                  <line key={ray} x1="50" y1="50" x2="50" y2={ray % 2 ? "21" : "12"} transform={`rotate(${ray * 36} 50 50)`} />
+                ))}
+              </g>
+              <circle cx="50" cy="50" r="3.5" fill="currentColor" />
+            </svg>
+          ))}
+        </div>
+      )}
       {visible && (
-        <aside className="new-year-greeting" aria-label="New Year greeting">
-          <span aria-hidden="true">✦</span>
-          <span>Happy New Year!</span>
-          <span aria-hidden="true">✦</span>
-          <button
-            type="button"
-            onClick={() => setRainPaused((paused) => !paused)}
-            aria-label={rainPaused ? "Resume falling confetti" : "Pause falling confetti"}
-          >
-            {rainPaused ? <Play className="size-4" aria-hidden="true" /> : <Pause className="size-4" aria-hidden="true" />}
-          </button>
+        <aside className="new-year-greeting" aria-label="New Year greeting" role="status">
+          <span className="new-year-mark" aria-hidden="true">✦</span>
+          <span className="new-year-copy">
+            <span className="new-year-year">{new Date().getFullYear()}</span>
+            <span className="new-year-title">Happy New Year!</span>
+          </span>
           <button type="button" onClick={() => setVisible(false)} aria-label="Dismiss New Year greeting">
             <X className="size-4" aria-hidden="true" />
           </button>
