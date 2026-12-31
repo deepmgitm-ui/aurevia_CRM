@@ -187,18 +187,18 @@ function TransferDispositionChoices({
 }) {
   return (
     <fieldset className="space-y-2" disabled={disabled}>
-      <legend className="text-sm font-medium text-slate-800">How should the new agent receive these leads?</legend>
+      <legend className="text-sm font-medium text-slate-800">How should the selected employee receive these leads?</legend>
       <div className="grid gap-2 sm:grid-cols-2">
         <label htmlFor={`${idPrefix}-keep`} className={`flex cursor-pointer gap-2 rounded-lg border p-3 text-sm ${value === "keep" ? "border-blue-400 bg-blue-50" : "border-slate-200 bg-white"}`}>
           <input id={`${idPrefix}-keep`} type="radio" name={`${idPrefix}-disposition`} checked={value === "keep"} onChange={() => onChange("keep")} className="mt-0.5 accent-blue-700" />
-          <span><span className="block font-semibold text-slate-900">Keep current status</span><span className="mt-0.5 block text-xs text-slate-600">The lead keeps its current disposition.</span></span>
+          <span><span className="block font-semibold text-slate-900">Keep the current status</span><span className="mt-0.5 block text-xs text-slate-600">The lead moves to this employee with its current status.</span></span>
         </label>
         <label htmlFor={`${idPrefix}-fresh`} className={`flex cursor-pointer gap-2 rounded-lg border p-3 text-sm ${value === "fresh" ? "border-blue-400 bg-blue-50" : "border-slate-200 bg-white"}`}>
           <input id={`${idPrefix}-fresh`} type="radio" name={`${idPrefix}-disposition`} checked={value === "fresh"} onChange={() => onChange("fresh")} className="mt-0.5 accent-blue-700" />
-          <span><span className="block font-semibold text-slate-900">Send as a Fresh Lead</span><span className="mt-0.5 block text-xs text-slate-600">Status becomes New; previous history stays visible.</span></span>
+          <span><span className="block font-semibold text-slate-900">Send as a fresh lead</span><span className="mt-0.5 block text-xs text-slate-600">Status resets to New; previous history stays visible.</span></span>
         </label>
       </div>
-      <p className="text-xs text-slate-500">Notes, calls, and appointment history are retained. The follow-up date is cleared; the receiving agent sees a Previous history marker.</p>
+      <p className="text-xs text-slate-500">Notes, calls, and appointment history stay with the lead. Its follow-up date is cleared, and the new owner sees a Previous history marker.</p>
     </fieldset>
   );
 }
@@ -598,6 +598,9 @@ export function LeadsTable({
   const [duplicateKeepChoices, setDuplicateKeepChoices] = useState<Record<string, number>>({});
   const [duplicateReviewTarget, setDuplicateReviewTarget] = useState("");
   const [duplicateReviewAsFresh, setDuplicateReviewAsFresh] = useState(false);
+  const [duplicateReviewSearch, setDuplicateReviewSearch] = useState("");
+  const [duplicateReviewOwnerFilter, setDuplicateReviewOwnerFilter] = useState("all");
+  const [duplicateReviewSourceFilter, setDuplicateReviewSourceFilter] = useState("all");
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [isAssignmentOpen, setIsAssignmentOpen] = useState(false);
   const [assignmentMode, setAssignmentMode] = useState<"selected" | "transfer-selected" | "filters" | "add-to-batch">("filters");
@@ -1088,6 +1091,22 @@ export function LeadsTable({
       setIsResolvingDuplicateReviews(false);
     }
   }
+
+  const duplicateReviewSources = useMemo(
+    () => [...new Set(duplicateReviewItems.map((item) => item.source).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [duplicateReviewItems],
+  );
+  const filteredDuplicateReviewItems = useMemo(() => {
+    const query = duplicateReviewSearch.trim().toLowerCase();
+    return duplicateReviewItems.filter((item) => {
+      const assigned = Boolean(item.lead.assigned_to?.trim() && !["-", "unassigned"].includes(item.lead.assigned_to.trim().toLowerCase()));
+      const matchesOwner = duplicateReviewOwnerFilter === "all" || (duplicateReviewOwnerFilter === "assigned" ? assigned : !assigned);
+      const matchesSource = duplicateReviewSourceFilter === "all" || item.source === duplicateReviewSourceFilter;
+      const searchText = [item.lead.name, item.lead.phone, item.phone_identity, item.lead.assigned_to, item.lead.status, item.source, item.incoming_name,
+        ...(item.incoming_candidates ?? []).map((candidate) => `${candidate.name} ${candidate.phone} ${candidate.city} ${candidate.disease}`)].join(" ").toLowerCase();
+      return matchesOwner && matchesSource && (!query || searchText.includes(query));
+    });
+  }, [duplicateReviewItems, duplicateReviewOwnerFilter, duplicateReviewSearch, duplicateReviewSourceFilter]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -3621,11 +3640,11 @@ export function LeadsTable({
           <DialogHeader>
             <DialogTitle>Duplicate lead review · {duplicateReviewItems.length.toLocaleString()} pending</DialogTitle>
             <DialogDescription>
-              Har same-number group me existing lead aur sheet ki duplicate rows dikhengi. Ek option choose karke baaki incoming rows discard karo. Closing this window keeps the review here so you can reopen it from the Duplicate Reviews button.
+              Review the existing lead and the new matching row. Choose what to keep, then decide who should work the lead. You can search and filter before selecting groups.
             </DialogDescription>
           </DialogHeader>
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-            <p>Choose which details to keep; the lead ID, assignment and activity history stay attached. Unassigned reviews close after 24 hours if unresolved. Manual deletion still creates a backup.</p>
+            <p>Keeping the existing lead leaves its current owner and status unchanged. Sending it as Fresh assigns it to the employee you choose and resets its status to New. Notes, calls, and appointment history stay with the lead. Deleting downloads a backup first.</p>
           </div>
           {duplicateReviewError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{duplicateReviewError}</p>}
           {isLoadingDuplicateReviews ? (
@@ -3634,14 +3653,30 @@ export function LeadsTable({
             <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-5 text-sm text-slate-600">No duplicate reviews are pending.</p>
           ) : (
             <>
+              <div className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+                <Input value={duplicateReviewSearch} onChange={(event) => setDuplicateReviewSearch(event.target.value)} placeholder="Search name, phone, owner, status, or source" aria-label="Search duplicate reviews" />
+                <Select value={duplicateReviewOwnerFilter} onValueChange={(value) => setDuplicateReviewOwnerFilter(String(value ?? "all"))}>
+                  <SelectTrigger aria-label="Filter duplicate reviews by assignment"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="all">All owners</SelectItem><SelectItem value="assigned">Assigned leads</SelectItem><SelectItem value="unassigned">Unassigned leads</SelectItem></SelectContent>
+                </Select>
+                <Select value={duplicateReviewSourceFilter} onValueChange={(value) => setDuplicateReviewSourceFilter(String(value ?? "all"))}>
+                  <SelectTrigger aria-label="Filter duplicate reviews by source"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="all">All sources</SelectItem>{duplicateReviewSources.map((source) => <SelectItem key={source} value={source}>{source}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3">
-                <p className="text-sm font-medium text-slate-800" aria-live="polite">{selectedDuplicateReviewIds.length} selected</p>
-                <Button type="button" size="sm" variant="outline" disabled={isResolvingDuplicateReviews} onClick={() => setSelectedDuplicateReviewIds(selectedDuplicateReviewIds.length === duplicateReviewItems.length ? [] : duplicateReviewItems.map((item) => item.id))}>
-                  {selectedDuplicateReviewIds.length === duplicateReviewItems.length ? "Clear selection" : `Select all ${duplicateReviewItems.length.toLocaleString()}`}
+                <p className="text-sm font-medium text-slate-800" aria-live="polite">{selectedDuplicateReviewIds.length} selected · {filteredDuplicateReviewItems.length} shown of {duplicateReviewItems.length}</p>
+                <Button type="button" size="sm" variant="outline" disabled={isResolvingDuplicateReviews || filteredDuplicateReviewItems.length === 0} onClick={() => {
+                  const visibleIds = filteredDuplicateReviewItems.map((item) => item.id);
+                  const allVisibleSelected = visibleIds.every((id) => selectedDuplicateReviewIds.includes(id));
+                  setSelectedDuplicateReviewIds((current) => allVisibleSelected ? current.filter((id) => !visibleIds.includes(id)) : [...new Set([...current, ...visibleIds])]);
+                }}>
+                  {filteredDuplicateReviewItems.length > 0 && filteredDuplicateReviewItems.every((item) => selectedDuplicateReviewIds.includes(item.id)) ? "Clear shown" : `Select shown (${filteredDuplicateReviewItems.length.toLocaleString()})`}
                 </Button>
               </div>
               <div className="max-h-[38dvh] space-y-2 overflow-y-auto pr-1">
-                {duplicateReviewItems.map((item) => {
+                {filteredDuplicateReviewItems.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 px-3 py-6 text-center text-sm text-slate-500">No duplicate reviews match these filters.</p>}
+                {filteredDuplicateReviewItems.map((item) => {
                   const assigned = Boolean(item.lead.assigned_to?.trim() && !["-", "unassigned"].includes(item.lead.assigned_to.trim().toLowerCase()));
                   return (
                     <div key={item.id} className={`flex gap-3 rounded-xl border p-3 transition-colors ${selectedDuplicateReviewIds.includes(item.id) ? "border-blue-300 bg-blue-50/60" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
@@ -3693,22 +3728,22 @@ export function LeadsTable({
               {duplicateReviewTarget && <div className="border-t border-slate-100 pt-3"><TransferDispositionChoices value={duplicateReviewAsFresh ? "fresh" : "keep"} onChange={(value) => setDuplicateReviewAsFresh(value === "fresh")} disabled={isResolvingDuplicateReviews} idPrefix="duplicate-transfer-disposition" /></div>}
               <div className="grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto]">
                 <Select value={duplicateReviewTarget || "choose-target"} onValueChange={(value) => setDuplicateReviewTarget(value === "choose-target" ? "" : String(value ?? ""))} disabled={isResolvingDuplicateReviews}>
-                  <SelectTrigger aria-label="Assign or transfer selected duplicate leads to" className="w-full"><SelectValue placeholder="Choose an employee" /></SelectTrigger>
+                  <SelectTrigger aria-label="Choose employee to receive selected leads" className="w-full"><SelectValue placeholder="Choose who gets these leads" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="choose-target">Choose an employee</SelectItem>
                     {assignableEmployees.map((employee) => <SelectItem key={employee.id} value={employee.name}>{employee.name}{employee.role !== "employee" ? ` · ${employee.role}` : ""}</SelectItem>)}
                   </SelectContent>
                 </Select>
                 <Button type="button" disabled={!selectedDuplicateReviewIds.length || isResolvingDuplicateReviews} onClick={() => void keepSelectedDuplicateChoices()}>
-                  {isResolvingDuplicateReviews && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}Keep chosen lead
+                  {isResolvingDuplicateReviews && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}Save chosen details
                 </Button>
                 <Button type="button" disabled={!selectedDuplicateReviewIds.length || !duplicateReviewTarget || isResolvingDuplicateReviews} onClick={() => void resolveSelectedDuplicateReviews("assign")}>
-                  {isResolvingDuplicateReviews && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}Assign / Transfer
+                  {isResolvingDuplicateReviews && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}{duplicateReviewAsFresh ? "Send as Fresh" : "Share with employee"}
                 </Button>
                 <Button type="button" variant="outline" disabled={!selectedDuplicateReviewIds.length || isResolvingDuplicateReviews || selectedDuplicateReviewIds.some((id) => {
                   const item = duplicateReviewItems.find((candidate) => candidate.id === id);
                   return !item?.lead.assigned_to?.trim() || ["-", "unassigned"].includes(item.lead.assigned_to.trim().toLowerCase());
-                })} onClick={() => void resolveSelectedDuplicateReviews("keep")}>Keep assigned</Button>
+                })} onClick={() => void resolveSelectedDuplicateReviews("keep")}>Keep with current owner</Button>
                 <Button type="button" variant="destructive" disabled={!selectedDuplicateReviewIds.length || isResolvingDuplicateReviews} onClick={() => void resolveSelectedDuplicateReviews("delete")}>
                   {isResolvingDuplicateReviews && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}Delete selected
                 </Button>
