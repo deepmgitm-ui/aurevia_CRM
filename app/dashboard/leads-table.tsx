@@ -599,7 +599,6 @@ export function LeadsTable({
   const [duplicateReviewTarget, setDuplicateReviewTarget] = useState("");
   const [duplicateReviewAsFresh, setDuplicateReviewAsFresh] = useState(false);
   const [duplicateReviewSearch, setDuplicateReviewSearch] = useState("");
-  const [duplicateReviewSourceSearch, setDuplicateReviewSourceSearch] = useState("");
   const [duplicateReviewOwnerFilter, setDuplicateReviewOwnerFilter] = useState("all");
   const [duplicateReviewStatusFilter, setDuplicateReviewStatusFilter] = useState("all");
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
@@ -1097,16 +1096,15 @@ export function LeadsTable({
 
   const filteredDuplicateReviewItems = useMemo(() => {
     const query = duplicateReviewSearch.trim().toLowerCase();
-    const sourceQuery = duplicateReviewSourceSearch.trim().toLowerCase();
     return duplicateReviewItems.filter((item) => {
       const assigned = Boolean(item.lead.assigned_to?.trim() && !["-", "unassigned"].includes(item.lead.assigned_to.trim().toLowerCase()));
       const matchesOwner = duplicateReviewOwnerFilter === "all" || (duplicateReviewOwnerFilter === "assigned" ? assigned : !assigned);
       const matchesStatus = duplicateReviewStatusFilter === "all" || (item.lead.status || "No status") === duplicateReviewStatusFilter;
-      const nameAndPhoneText = [item.lead.name, item.lead.phone, item.phone_identity, item.incoming_name,
+      const searchableText = [item.lead.name, item.lead.phone, item.phone_identity, item.incoming_name, item.source,
         ...(item.incoming_candidates ?? []).map((candidate) => `${candidate.name} ${candidate.phone}`)].join(" ").toLowerCase();
-      return matchesOwner && matchesStatus && (!query || nameAndPhoneText.includes(query)) && (!sourceQuery || item.source.toLowerCase().includes(sourceQuery));
+      return matchesOwner && matchesStatus && (!query || searchableText.includes(query));
     });
-  }, [duplicateReviewItems, duplicateReviewOwnerFilter, duplicateReviewSearch, duplicateReviewSourceSearch, duplicateReviewStatusFilter]);
+  }, [duplicateReviewItems, duplicateReviewOwnerFilter, duplicateReviewSearch, duplicateReviewStatusFilter]);
   const duplicateReviewStatuses = useMemo(
     () => [...new Set(duplicateReviewItems.map((item) => item.lead.status || "No status"))].sort((a, b) => a.localeCompare(b)),
     [duplicateReviewItems],
@@ -3661,9 +3659,8 @@ export function LeadsTable({
             <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-5 text-sm text-slate-600">No duplicate reviews are pending.</p>
           ) : (
             <>
-              <div className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
-                <Input value={duplicateReviewSearch} onChange={(event) => setDuplicateReviewSearch(event.target.value)} placeholder="Filter by lead name or phone" aria-label="Filter duplicate reviews by lead name or phone" />
-                <Input value={duplicateReviewSourceSearch} onChange={(event) => setDuplicateReviewSourceSearch(event.target.value)} placeholder="Filter by source, e.g. Meta or Excel" aria-label="Filter duplicate reviews by source" />
+              <div className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+                <Input value={duplicateReviewSearch} onChange={(event) => setDuplicateReviewSearch(event.target.value)} placeholder="Filter by name, phone, or source" aria-label="Filter duplicate reviews by name, phone, or source" />
                 <Select value={duplicateReviewOwnerFilter} onValueChange={(value) => setDuplicateReviewOwnerFilter(String(value ?? "all"))}>
                   <SelectTrigger aria-label="Filter duplicate reviews by assignment"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="all">All owners</SelectItem><SelectItem value="assigned">Assigned leads</SelectItem><SelectItem value="unassigned">Unassigned leads</SelectItem></SelectContent>
