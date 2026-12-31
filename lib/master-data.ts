@@ -16,7 +16,7 @@ export type MasterDataListKey = (typeof MASTER_DATA_LISTS)[number];
 export const MASTER_DATA_SEED: Record<MasterDataListKey, string[]> = {
   statuses: LEAD_STATUS_OPTIONS.map(leadStatusLabel),
   treatments: ["LASIK", "Cataract", "ICL", "Retina", "Spectacles", "Other"],
-  sources: ["Meta Ads", "Online Enquiry", "Agent Referral", "Doctor Referral", "Walk-in", "Corporate Tie-up", "Social Media", "Manual", "Excel/CSV"],
+  sources: ["Meta Ads", "Excel/CSV", "Copy/Paste", "Manual", "Online Enquiry", "Agent Referral", "Doctor Referral", "Walk-in", "Corporate Tie-up", "Social Media"],
   cities: ["Mumbai", "Pune", "Delhi", "Nagpur", "Thane", "Nashik"],
 };
 

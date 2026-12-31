@@ -1923,10 +1923,10 @@ export async function bulkInsertLeads(
   // master-data source. The uploaded FILE NAME is not a source: using it here
   // (as this code used to) put "Untitled spreadsheet.xlsx" on every lead and
   // polluted the Lead Source Performance chart on every import.
-  const batchSource = "Excel/CSV";
+  const batchSource = fileName.trim() === "Magic Paste" ? "Copy/Paste" : "Excel/CSV";
   const batchId = randomUUID();
   const batchCreatedAt = new Date().toISOString();
-  const batchLabel = `Excel/CSV import - ${fileName.trim() || "uploaded file"}`.slice(0, 240);
+  const batchLabel = `${batchSource} import - ${fileName.trim() || "uploaded file"}`.slice(0, 240);
   const supabase = await createClient();
 
   // RBAC: bulk import is an Admin/Manager capability. Employees add leads
@@ -4310,7 +4310,7 @@ export async function getPipelineInsights(): Promise<ActionResult<PipelineInsigh
         overdueFollowUps,
         dueToday,
         unassigned,
-        bySource: bySource.slice(0, 6),
+        bySource,
         byStatus: byStatus.slice(0, 10),
       },
     };

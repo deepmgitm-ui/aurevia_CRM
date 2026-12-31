@@ -8,7 +8,10 @@ import {
   getDailyWorkCounts,
   getTeamStats,
   getViewer,
+  getPipelineInsights,
 } from "@/app/actions/leads";
+import { getMasterData } from "@/app/actions/master-data";
+import { MASTER_DATA_SEED } from "@/lib/master-data";
 
 import { DashboardStats } from "../dashboard-stats";
 import {
@@ -22,6 +25,7 @@ import { TeamOverview } from "../team-overview";
 import { AssignmentFilterTabs } from "./assignment-filter-tabs";
 import { clinicDate } from "@/lib/attendance";
 import { GlobalLeadFilters } from "./global-lead-filters";
+import { LeadsBySource } from "./leads-by-source";
 
 export default async function LeadsPage({
   searchParams,
@@ -43,7 +47,7 @@ export default async function LeadsPage({
 
   // Server-side pagination: only the first 50 leads are fetched, counts feed
   // the stat cards so they stay accurate without loading the whole table.
-  const [leadsResult, viewerResult, teamResult, employeeSummaryResult, dailyNewLeadsResult, focusedLeadResult] = await Promise.all([
+  const [leadsResult, viewerResult, teamResult, employeeSummaryResult, dailyNewLeadsResult, focusedLeadResult, sourceInsightsResult, masterDataResult] = await Promise.all([
     getLeadsPage(1, 50, filters.q, "", "", filters),
     getViewer(),
     getTeamStats(filters.appointmentMonth),
@@ -52,6 +56,8 @@ export default async function LeadsPage({
     initialOpenLeadId || focusedLeadId
       ? getLeadsPage(1, 2, "", "", "", {}, [...new Set([initialOpenLeadId, focusedLeadId].filter(Boolean))])
       : Promise.resolve(null),
+    getPipelineInsights(),
+    getMasterData(),
   ]);
   const viewer = viewerResult.success ? viewerResult.data : null;
   const leadsPage = leadsResult.success ? leadsResult.data : { leads: [], total: 0, totalPages: 1 };
@@ -59,6 +65,18 @@ export default async function LeadsPage({
   const focusedLead = requestedRows.find((row) => row.id === focusedLeadId) ?? null;
   const openLead = requestedRows.find((row) => row.id === initialOpenLeadId) ?? null;
   const team = teamResult.success ? teamResult.data : null;
+  const sourceCounts = new Map<string, number>();
+  if (sourceInsightsResult.success) {
+    for (const row of sourceInsightsResult.data.bySource) sourceCounts.set(row.label, row.count);
+  }
+  for (const source of (masterDataResult.success ? masterDataResult.data?.lists.sources : null) ?? MASTER_DATA_SEED.sources) {
+    if (!sourceCounts.has(source)) sourceCounts.set(source, 0);
+  }
+  const sourceRows = [...sourceCounts].map(([source, count]) => ({
+    source,
+    label: source === "-" ? "Unknown source" : source,
+    count,
+  })).sort((left, right) => right.count - left.count || left.label.localeCompare(right.label));
   const canViewAssignments = viewer?.role === "admin" || viewer?.role === "manager";
   const pipelineSummary = employeeSummaryResult.success ? employeeSummaryResult.data : null;
   const cardAssignedTo = viewer?.role === "employee" ? viewer.name : filters.assigned;
@@ -100,6 +118,7 @@ export default async function LeadsPage({
         appointmentMonth={filters.appointmentMonth}
         filterParams={params}
       />}
+      {viewer && <LeadsBySource rows={sourceRows} filters={filters} />}
       {viewer && params.openLead && !openLead && (
         <Alert severity="warning">This lead is unavailable or you do not have access.</Alert>
       )}
