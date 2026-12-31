@@ -212,7 +212,7 @@ export default async function MarketingPage({ searchParams }: {
                         <tr key={lead.id} className="align-top hover:bg-slate-50 dark:hover:bg-slate-900/60">
                           <td className="whitespace-nowrap px-3 py-3 text-xs text-slate-600">{receivedDateTime.format(new Date(lead.created_at))}</td>
                           <td className="px-3 py-3">
-                            <Link prefetch={false} href={`/dashboard/leads?month=all&openLead=${encodeURIComponent(lead.id)}`} className="font-semibold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">{lead.name || "Unnamed lead"}</Link>
+                            <Link prefetch={false} href={`/dashboard/leads?month=all&focusLead=${encodeURIComponent(lead.id)}#lead-list`} className="font-semibold text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">{lead.name || "Unnamed lead"}</Link>
                             <p className="mt-1 text-xs text-slate-600">{lead.phone || "No phone"}{lead.city ? ` · ${lead.city}` : ""}{lead.disease ? ` · ${lead.disease}` : ""}</p>
                           </td>
                           <td className="max-w-48 px-3 py-3">{lead.meta_campaign_name || "Unmatched"}</td>
