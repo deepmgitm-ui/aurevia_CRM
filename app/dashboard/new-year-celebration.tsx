@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 
 const fireworks = [
-  { left: "16%", top: "16%", delay: "0ms", color: "#c58b27" },
-  { left: "83%", top: "28%", delay: "320ms", color: "#078767" },
-  { left: "72%", top: "72%", delay: "640ms", color: "#d6a63b" },
+  { left: "15%", top: "20%", delay: "0ms", color: "#e4b84f" },
+  { left: "82%", top: "18%", delay: "340ms", color: "#38b99a" },
+  { left: "49%", top: "40%", delay: "680ms", color: "#f2d17a" },
+  { left: "24%", top: "68%", delay: "1020ms", color: "#36aa8d" },
+  { left: "78%", top: "73%", delay: "1360ms", color: "#e7bc59" },
 ] as const;
 
 export function NewYearCelebration() {
@@ -28,7 +30,7 @@ export function NewYearCelebration() {
         celebrated = true;
         let firstVisit = true;
         try {
-          const key = `aurevia-new-year-v2-${today.getFullYear()}`;
+          const key = `aurevia-new-year-v3-${today.getFullYear()}`;
           firstVisit = !sessionStorage.getItem(key);
           if (firstVisit) sessionStorage.setItem(key, "seen");
         } catch {
@@ -37,7 +39,7 @@ export function NewYearCelebration() {
 
         if (firstVisit && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           setShowFireworks(true);
-          window.setTimeout(() => setShowFireworks(false), 2_800);
+          window.setTimeout(() => setShowFireworks(false), 4_400);
         }
       }
 
@@ -55,13 +57,15 @@ export function NewYearCelebration() {
       {showFireworks && (
         <div className="new-year-fireworks" aria-hidden="true">
           {fireworks.map(({ left, top, delay, color }, index) => (
-            <svg key={index} className="new-year-firework" viewBox="0 0 100 100" style={{ left, top, animationDelay: delay, color }}>
-              <g stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                {Array.from({ length: 10 }, (_, ray) => (
-                  <line key={ray} x1="50" y1="50" x2="50" y2={ray % 2 ? "21" : "12"} transform={`rotate(${ray * 36} 50 50)`} />
+            <svg key={index} className="new-year-firework" viewBox="0 0 120 120" style={{ left, top, animationDelay: delay, color }}>
+              <circle className="new-year-firework-ring" cx="60" cy="60" r="29" fill="none" stroke="currentColor" strokeWidth="0.7" />
+              <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                {Array.from({ length: 16 }, (_, ray) => (
+                  <line key={ray} x1="60" y1="60" x2="60" y2={ray % 2 ? "27" : "10"} transform={`rotate(${ray * 22.5} 60 60)`} />
                 ))}
               </g>
-              <circle cx="50" cy="50" r="3.5" fill="currentColor" />
+              <circle cx="60" cy="60" r="4" fill="#fff8df" />
+              <circle cx="60" cy="60" r="2.2" fill="currentColor" />
             </svg>
           ))}
         </div>
@@ -69,10 +73,8 @@ export function NewYearCelebration() {
       {visible && (
         <aside className="new-year-greeting" aria-label="New Year greeting" role="status">
           <span className="new-year-mark" aria-hidden="true">✦</span>
-          <span className="new-year-copy">
-            <span className="new-year-year">{new Date().getFullYear()}</span>
-            <span className="new-year-title">Happy New Year!</span>
-          </span>
+          <span className="new-year-title">Happy New Year!</span>
+          <span className="new-year-year">{new Date().getFullYear()}</span>
           <button type="button" onClick={() => setVisible(false)} aria-label="Dismiss New Year greeting">
             <X className="size-4" aria-hidden="true" />
           </button>
