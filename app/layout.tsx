@@ -5,6 +5,7 @@ import "./globals.css";
 import { Toaster } from "@/components/ui/toast";
 import { RenderFallbackNotice } from "@/components/render-fallback-notice";
 import { SeasonalEffects } from "@/components/seasonal-effects";
+import { NewYearCelebration } from "@/app/dashboard/new-year-celebration";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://aureviacrm.vercel.app"),
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AppRouterCacheProvider options={{ enableCssLayer: true }}>
           {children}
           <SeasonalEffects />
+          <NewYearCelebration />
           <RenderFallbackNotice />
           <Toaster />
         </AppRouterCacheProvider>

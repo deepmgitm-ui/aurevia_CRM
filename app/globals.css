@@ -12,6 +12,71 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes new-year-fall {
+  from { transform: translate3d(0, -12px, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.75; }
+  to { transform: translate3d(28px, 105vh, 0) rotate(300deg); opacity: 0; }
+}
+
+.new-year-greeting {
+  position: fixed;
+  z-index: 55;
+  top: 0.75rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  transform: translateX(-50%);
+  border: 1px solid rgb(167 243 208 / 90%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 96%);
+  padding: 0.45rem 0.55rem 0.45rem 0.9rem;
+  color: #065f46;
+  box-shadow: 0 5px 20px rgb(6 95 70 / 12%);
+  font-size: 0.875rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.new-year-greeting > span:first-child,
+.new-year-greeting > span:nth-child(3) { color: #d97706; }
+
+.new-year-greeting button {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 999px;
+  color: #047857;
+}
+
+.new-year-greeting button:hover { background: #ecfdf5; }
+.new-year-greeting button:focus-visible { outline: 2px solid #047857; outline-offset: 2px; }
+
+.new-year-rain {
+  position: fixed;
+  z-index: 45;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.new-year-rain span {
+  position: absolute;
+  top: -0.75rem;
+  width: 0.45rem;
+  height: 0.72rem;
+  border-radius: 2px;
+  opacity: 0;
+  animation: new-year-fall 9s linear infinite;
+}
+
+.new-year-rain.is-paused span { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .new-year-rain { display: none; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .crm-route-enter { animation: crm-route-enter 200ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
   .crm-motion-in { animation: crm-fade-up 260ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
