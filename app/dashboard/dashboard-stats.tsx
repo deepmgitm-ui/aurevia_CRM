@@ -51,12 +51,14 @@ export function DashboardStats({
   dailyNewLeads,
   showTotal,
   showPreviousMonthAppointments = true,
+  appointmentMonth,
 }: {
   summary: LeadPipelineCardsSummary;
   assignedTo?: string;
   dailyNewLeads?: { count: number | null; day: string };
   showTotal?: boolean;
   showPreviousMonthAppointments?: boolean;
+  appointmentMonth?: string;
 }) {
   const router = useRouter();
   useEffect(() => {
@@ -97,7 +99,8 @@ export function DashboardStats({
     { label: "IPD Booked", appointment: "ipdBooked" as const, value: summary.ipdBooked, previousMonthValue: summary.previousMonthAppointments.ipdBooked, tone: "border-violet-200 bg-violet-50 text-violet-800" },
     { label: "IPD Done", appointment: "ipdDone" as const, value: summary.ipdDone, previousMonthValue: summary.previousMonthAppointments.ipdDone, tone: "border-purple-200 bg-purple-50 text-purple-800" },
   ];
-  const currentAppointmentMonth = summary.appointmentPeriod.from.slice(0, 7);
+  const currentAppointmentMonth = appointmentMonth || summary.appointmentPeriod.from.slice(0, 7);
+  const selectedAppointmentLabel = monthlyAppointmentLabel(summary.appointmentPeriod);
   const previousAppointmentMonth = summary.previousMonthAppointmentPeriod.from.slice(0, 7);
   const previousMonthLabel = summary.previousMonthAppointmentPeriod.from
     ? monthlyAppointmentLabel(summary.previousMonthAppointmentPeriod)
@@ -132,7 +135,7 @@ export function DashboardStats({
       <section aria-label="Monthly appointment counts" className="space-y-2">
         <div>
           <h2 className="text-sm font-semibold text-slate-800">Monthly appointment counts</h2>
-          <p className="mt-1 text-xs text-slate-500">Current month appointment totals, with last month retained here for comparison.</p>
+          <p className="mt-1 text-xs text-slate-500">{selectedAppointmentLabel} appointment totals{showPreviousMonthAppointments ? ", with the previous month for comparison." : "."}</p>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {monthlyAppointmentCards.map((card) => (
@@ -140,7 +143,7 @@ export function DashboardStats({
               <a href={`${leadsHref({ ...scope, appointment: card.appointment, appointmentMonth: currentAppointmentMonth })}#lead-list`} aria-label={`${card.label}: ${card.value.toLocaleString()} this month. View matching leads`} className="block rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
                 <p className="text-[11px] font-semibold leading-snug">{card.label}</p>
                 <p className="mt-1 text-xl font-semibold tabular-nums leading-none">{card.value.toLocaleString()}</p>
-                <p className="mt-1 text-[10px] font-semibold leading-snug underline underline-offset-2">This month · Open matching leads →</p>
+                <p className="mt-1 text-[10px] font-semibold leading-snug underline underline-offset-2">{selectedAppointmentLabel} · Open matching leads →</p>
               </a>
               {showPreviousMonthAppointments && <a href={`${leadsHref({ ...scope, appointment: card.appointment, appointmentMonth: previousAppointmentMonth })}#lead-list`} aria-label={`${card.label}: ${card.previousMonthValue.toLocaleString()} ${previousMonthLabel}. View matching leads`} className="mt-0.5 block rounded py-1 text-[10px] leading-snug underline underline-offset-2 opacity-90 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">{previousMonthLabel}: <span className="font-semibold tabular-nums">{card.previousMonthValue.toLocaleString()}</span> · Open leads →</a>}
             </div>

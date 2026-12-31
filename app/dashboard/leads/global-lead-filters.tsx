@@ -24,6 +24,7 @@ const FILTER_KEYS = new Set([
   "except",
   "page",
   "openLead",
+  "appointmentMonth",
 ]);
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -84,6 +85,10 @@ export function GlobalLeadFilters({
         <label className="text-xs font-medium text-slate-700">
           Disease
           <input className={fieldClassName()} type="search" name="disease" maxLength={120} defaultValue={filters.disease} placeholder="Search disease" />
+        </label>
+        <label className="text-xs font-medium text-slate-700">
+          OPD / IPD month
+          <input className={fieldClassName()} type="month" name="appointmentMonth" defaultValue={filters.appointmentMonth || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit" }).format(new Date())} />
         </label>
         <div className="flex items-end gap-2 sm:col-span-2 xl:col-span-5">
           <button type="submit" className="min-h-10 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">

@@ -46,8 +46,8 @@ export default async function LeadsPage({
   const [leadsResult, viewerResult, teamResult, employeeSummaryResult, dailyNewLeadsResult, focusedLeadResult] = await Promise.all([
     getLeadsPage(1, 50, filters.q, "", "", filters),
     getViewer(),
-    getTeamStats(),
-    getLeadPipelineSummary(filters.assigned),
+    getTeamStats(filters.appointmentMonth),
+    getLeadPipelineSummary(filters.assigned, filters.appointmentMonth),
     getDailyWorkCounts(today),
     initialOpenLeadId || focusedLeadId
       ? getLeadsPage(1, 2, "", "", "", {}, [...new Set([initialOpenLeadId, focusedLeadId].filter(Boolean))])
@@ -97,6 +97,7 @@ export default async function LeadsPage({
         dailyNewLeads={{ count: dailyNewLeadsCount, day: today }}
         showTotal={viewer?.role !== "employee"}
         showPreviousMonthAppointments={!filters.assigned}
+        appointmentMonth={filters.appointmentMonth}
       />}
       {viewer && params.openLead && !openLead && (
         <Alert severity="warning">This lead is unavailable or you do not have access.</Alert>
