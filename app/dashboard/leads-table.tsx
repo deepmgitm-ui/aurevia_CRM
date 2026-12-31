@@ -599,8 +599,9 @@ export function LeadsTable({
   const [duplicateReviewTarget, setDuplicateReviewTarget] = useState("");
   const [duplicateReviewAsFresh, setDuplicateReviewAsFresh] = useState(false);
   const [duplicateReviewSearch, setDuplicateReviewSearch] = useState("");
+  const [duplicateReviewSourceSearch, setDuplicateReviewSourceSearch] = useState("");
   const [duplicateReviewOwnerFilter, setDuplicateReviewOwnerFilter] = useState("all");
-  const [duplicateReviewSourceFilter, setDuplicateReviewSourceFilter] = useState("all");
+  const [duplicateReviewStatusFilter, setDuplicateReviewStatusFilter] = useState("all");
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [isAssignmentOpen, setIsAssignmentOpen] = useState(false);
   const [assignmentMode, setAssignmentMode] = useState<"selected" | "transfer-selected" | "filters" | "add-to-batch">("filters");
@@ -1011,7 +1012,8 @@ export function LeadsTable({
   }
 
   async function resolveSelectedDuplicateReviews(action: "assign" | "keep" | "delete") {
-    if (selectedDuplicateReviewIds.length === 0 || isResolvingDuplicateReviews) return;
+    const reviewIds = selectedDuplicateReviewIds.filter((id) => filteredDuplicateReviewItems.some((item) => item.id === id));
+    if (reviewIds.length === 0 || isResolvingDuplicateReviews) return;
     if (action === "assign" && !duplicateReviewTarget) {
       setDuplicateReviewError("Choose an employee before assigning these leads.");
       return;
@@ -1020,7 +1022,7 @@ export function LeadsTable({
     setDuplicateReviewError("");
     try {
       if (action === "delete") {
-        const exportResult = await getDuplicateReviewLeadsForExport(selectedDuplicateReviewIds);
+        const exportResult = await getDuplicateReviewLeadsForExport(reviewIds);
         if (!exportResult.success) {
           setDuplicateReviewError(`${exportResult.error} Nothing was deleted.`);
           return;
@@ -1033,7 +1035,7 @@ export function LeadsTable({
         await downloadLeadJsonBackup(exportResult.data, history.data, `duplicate-leads-backup-before-delete-${new Date().toISOString().slice(0, 10)}.json`);
       }
       const result = await resolveDuplicateLeadReviews({
-        reviewIds: selectedDuplicateReviewIds,
+        reviewIds,
         action,
         targetName: action === "assign" ? duplicateReviewTarget : undefined,
         asFresh: action === "assign" && duplicateReviewAsFresh,
@@ -1052,7 +1054,7 @@ export function LeadsTable({
             : `${result.data.affected} ${noun} assigned to ${duplicateReviewTarget}${duplicateReviewAsFresh ? " as Fresh Leads; previous history is retained" : " with current statuses retained"}.`,
         type: "success",
       });
-      setSelectedDuplicateReviewIds([]);
+      setSelectedDuplicateReviewIds((current) => current.filter((id) => !reviewIds.includes(id)));
       await refreshDuplicateReviews();
       router.refresh();
     } catch {
@@ -1063,50 +1065,56 @@ export function LeadsTable({
   }
 
   async function keepSelectedDuplicateChoices() {
-    if (!selectedDuplicateReviewIds.length || isResolvingDuplicateReviews) return;
-    if (selectedDuplicateReviewIds.some((id) => duplicateKeepChoices[id] === undefined)) {
-      setDuplicateReviewError("Har selected duplicate group me ek lead choose karo jo rakhna hai.");
+    const reviewIds = selectedDuplicateReviewIds.filter((id) => filteredDuplicateReviewItems.some((item) => item.id === id));
+    if (!reviewIds.length || isResolvingDuplicateReviews) return;
+    if (reviewIds.some((id) => duplicateKeepChoices[id] === undefined)) {
+      setDuplicateReviewError("Choose one option in each selected group before saving.");
       return;
     }
     setIsResolvingDuplicateReviews(true);
     setDuplicateReviewError("");
     try {
-      for (const reviewId of selectedDuplicateReviewIds) {
+      for (const reviewId of reviewIds) {
         const choice = duplicateKeepChoices[reviewId];
         const result = await chooseDuplicateLeadReview({ reviewId, candidateIndex: choice < 0 ? null : choice });
         if (!result.success) {
-          setDuplicateReviewError(`${result.error} Jo groups pehle complete hue, woh save ho gaye; list refresh karke baaki continue karo.`);
+          setDuplicateReviewError(`${result.error} Earlier groups were saved. Refresh the list to continue with the remaining groups.`);
           await refreshDuplicateReviews();
           return;
         }
       }
-      toast.add({ title: "Duplicate group resolved", description: `${selectedDuplicateReviewIds.length} group${selectedDuplicateReviewIds.length === 1 ? "" : "s"} me selected lead rakha; baaki incoming rows discard ki.`, type: "success" });
-      setSelectedDuplicateReviewIds([]);
-      setDuplicateKeepChoices({});
+      toast.add({ title: "Duplicate groups saved", description: `Saved your chosen details for ${reviewIds.length} group${reviewIds.length === 1 ? "" : "s"}.`, type: "success" });
+      setSelectedDuplicateReviewIds((current) => current.filter((id) => !reviewIds.includes(id)));
+      setDuplicateKeepChoices((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !reviewIds.includes(id))));
       await refreshDuplicateReviews();
       router.refresh();
     } catch {
-      setDuplicateReviewError("Selected lead save nahi ho saka. List refresh karke dobara try karo.");
+      setDuplicateReviewError("The selected lead could not be saved. Refresh the list and try again.");
     } finally {
       setIsResolvingDuplicateReviews(false);
     }
   }
 
-  const duplicateReviewSources = useMemo(
-    () => [...new Set(duplicateReviewItems.map((item) => item.source).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
-    [duplicateReviewItems],
-  );
   const filteredDuplicateReviewItems = useMemo(() => {
     const query = duplicateReviewSearch.trim().toLowerCase();
+    const sourceQuery = duplicateReviewSourceSearch.trim().toLowerCase();
     return duplicateReviewItems.filter((item) => {
       const assigned = Boolean(item.lead.assigned_to?.trim() && !["-", "unassigned"].includes(item.lead.assigned_to.trim().toLowerCase()));
       const matchesOwner = duplicateReviewOwnerFilter === "all" || (duplicateReviewOwnerFilter === "assigned" ? assigned : !assigned);
-      const matchesSource = duplicateReviewSourceFilter === "all" || item.source === duplicateReviewSourceFilter;
-      const searchText = [item.lead.name, item.lead.phone, item.phone_identity, item.lead.assigned_to, item.lead.status, item.source, item.incoming_name,
-        ...(item.incoming_candidates ?? []).map((candidate) => `${candidate.name} ${candidate.phone} ${candidate.city} ${candidate.disease}`)].join(" ").toLowerCase();
-      return matchesOwner && matchesSource && (!query || searchText.includes(query));
+      const matchesStatus = duplicateReviewStatusFilter === "all" || (item.lead.status || "No status") === duplicateReviewStatusFilter;
+      const nameAndPhoneText = [item.lead.name, item.lead.phone, item.phone_identity, item.incoming_name,
+        ...(item.incoming_candidates ?? []).map((candidate) => `${candidate.name} ${candidate.phone}`)].join(" ").toLowerCase();
+      return matchesOwner && matchesStatus && (!query || nameAndPhoneText.includes(query)) && (!sourceQuery || item.source.toLowerCase().includes(sourceQuery));
     });
-  }, [duplicateReviewItems, duplicateReviewOwnerFilter, duplicateReviewSearch, duplicateReviewSourceFilter]);
+  }, [duplicateReviewItems, duplicateReviewOwnerFilter, duplicateReviewSearch, duplicateReviewSourceSearch, duplicateReviewStatusFilter]);
+  const duplicateReviewStatuses = useMemo(
+    () => [...new Set(duplicateReviewItems.map((item) => item.lead.status || "No status"))].sort((a, b) => a.localeCompare(b)),
+    [duplicateReviewItems],
+  );
+  const selectedVisibleDuplicateReviewIds = useMemo(
+    () => selectedDuplicateReviewIds.filter((id) => filteredDuplicateReviewItems.some((item) => item.id === id)),
+    [filteredDuplicateReviewItems, selectedDuplicateReviewIds],
+  );
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -3653,19 +3661,25 @@ export function LeadsTable({
             <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-5 text-sm text-slate-600">No duplicate reviews are pending.</p>
           ) : (
             <>
-              <div className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-                <Input value={duplicateReviewSearch} onChange={(event) => setDuplicateReviewSearch(event.target.value)} placeholder="Search name, phone, owner, status, or source" aria-label="Search duplicate reviews" />
+              <div className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
+                <Input value={duplicateReviewSearch} onChange={(event) => setDuplicateReviewSearch(event.target.value)} placeholder="Filter by lead name or phone" aria-label="Filter duplicate reviews by lead name or phone" />
+                <Input value={duplicateReviewSourceSearch} onChange={(event) => setDuplicateReviewSourceSearch(event.target.value)} placeholder="Filter by source, e.g. Meta or Excel" aria-label="Filter duplicate reviews by source" />
                 <Select value={duplicateReviewOwnerFilter} onValueChange={(value) => setDuplicateReviewOwnerFilter(String(value ?? "all"))}>
                   <SelectTrigger aria-label="Filter duplicate reviews by assignment"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="all">All owners</SelectItem><SelectItem value="assigned">Assigned leads</SelectItem><SelectItem value="unassigned">Unassigned leads</SelectItem></SelectContent>
                 </Select>
-                <Select value={duplicateReviewSourceFilter} onValueChange={(value) => setDuplicateReviewSourceFilter(String(value ?? "all"))}>
-                  <SelectTrigger aria-label="Filter duplicate reviews by source"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="all">All sources</SelectItem>{duplicateReviewSources.map((source) => <SelectItem key={source} value={source}>{source}</SelectItem>)}</SelectContent>
+                <Select value={duplicateReviewStatusFilter} onValueChange={(value) => setDuplicateReviewStatusFilter(String(value ?? "all"))}>
+                  <SelectTrigger aria-label="Filter duplicate reviews by lead status"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="all">All statuses</SelectItem>{duplicateReviewStatuses.map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3">
-                <p className="text-sm font-medium text-slate-800" aria-live="polite">{selectedDuplicateReviewIds.length} selected · {filteredDuplicateReviewItems.length} shown of {duplicateReviewItems.length}</p>
+                <div className="text-sm font-medium text-slate-800" aria-live="polite">
+                  <p>{selectedVisibleDuplicateReviewIds.length} selected here · {filteredDuplicateReviewItems.length} shown of {duplicateReviewItems.length}</p>
+                  {selectedDuplicateReviewIds.length > selectedVisibleDuplicateReviewIds.length && <p className="mt-1 text-xs font-normal text-slate-500">{selectedDuplicateReviewIds.length - selectedVisibleDuplicateReviewIds.length} selected group(s) are hidden by these filters; actions below will skip them.</p>}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="outline" disabled={isResolvingDuplicateReviews || selectedDuplicateReviewIds.length === 0} onClick={() => setSelectedDuplicateReviewIds([])}>Clear all selections</Button>
                 <Button type="button" size="sm" variant="outline" disabled={isResolvingDuplicateReviews || filteredDuplicateReviewItems.length === 0} onClick={() => {
                   const visibleIds = filteredDuplicateReviewItems.map((item) => item.id);
                   const allVisibleSelected = visibleIds.every((id) => selectedDuplicateReviewIds.includes(id));
@@ -3673,6 +3687,7 @@ export function LeadsTable({
                 }}>
                   {filteredDuplicateReviewItems.length > 0 && filteredDuplicateReviewItems.every((item) => selectedDuplicateReviewIds.includes(item.id)) ? "Clear shown" : `Select shown (${filteredDuplicateReviewItems.length.toLocaleString()})`}
                 </Button>
+                </div>
               </div>
               <div className="max-h-[38dvh] space-y-2 overflow-y-auto pr-1">
                 {filteredDuplicateReviewItems.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 px-3 py-6 text-center text-sm text-slate-500">No duplicate reviews match these filters.</p>}
@@ -3692,7 +3707,10 @@ export function LeadsTable({
                         <span className="grid gap-2 sm:grid-cols-2">
                         <span className="rounded-lg bg-slate-50 p-2">
                         <span className="flex flex-wrap items-center gap-2">
-                          <label className="flex cursor-pointer items-center gap-2 font-semibold text-slate-900"><input type="radio" name={`keep-${item.id}`} checked={duplicateKeepChoices[item.id] === -1} disabled={isResolvingDuplicateReviews} onChange={() => { setDuplicateKeepChoices((current) => ({ ...current, [item.id]: -1 })); setSelectedDuplicateReviewIds((current) => current.includes(item.id) ? current : [...current, item.id]); }} />Keep existing: {item.lead.name || "Unnamed"}</label>
+                          <button type="button" aria-pressed={duplicateKeepChoices[item.id] === -1} disabled={isResolvingDuplicateReviews} onClick={() => { setDuplicateKeepChoices((current) => ({ ...current, [item.id]: -1 })); setSelectedDuplicateReviewIds((current) => current.includes(item.id) ? current : [...current, item.id]); }} className={`flex items-center gap-2 rounded-md px-2 py-1 text-left font-semibold ${duplicateKeepChoices[item.id] === -1 ? "bg-blue-100 text-blue-900" : "text-slate-900 hover:bg-white"}`}>
+                            <span className={`flex size-5 shrink-0 items-center justify-center rounded border ${duplicateKeepChoices[item.id] === -1 ? "border-blue-700 bg-blue-700 text-white" : "border-slate-300 bg-white"}`}>{duplicateKeepChoices[item.id] === -1 && <Check className="size-3" aria-hidden="true" />}</span>
+                            <span>Use existing details · {item.lead.name || "Unnamed"}</span>
+                          </button>
                           <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${assigned ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-900"}`}>
                             {assigned ? `Assigned · ${item.lead.assigned_to}` : "Unassigned"}
                           </span>
@@ -3709,7 +3727,10 @@ export function LeadsTable({
                         <span className="rounded-lg bg-amber-50 p-2 text-xs text-slate-600">
                           {(item.incoming_candidates ?? []).length > 0 ? item.incoming_candidates.map((candidate, index) => (
                             <span key={`${item.id}-${index}`} className="mb-2 block rounded-md border border-amber-200 bg-white p-2">
-                              <label className="flex cursor-pointer items-start gap-2 font-semibold text-slate-900"><input type="radio" name={`keep-${item.id}`} checked={duplicateKeepChoices[item.id] === index} disabled={isResolvingDuplicateReviews} onChange={() => { setDuplicateKeepChoices((current) => ({ ...current, [item.id]: index })); setSelectedDuplicateReviewIds((current) => current.includes(item.id) ? current : [...current, item.id]); }} /><span>Keep sheet row {index + 1}: {candidate.name || "Name not provided"}<span className="mt-1 block font-normal text-slate-600">{candidate.phone}{candidate.city && candidate.city !== "-" ? ` · ${candidate.city}` : ""}{candidate.disease && candidate.disease !== "-" ? ` · ${candidate.disease}` : ""}</span></span></label>
+                              <button type="button" aria-pressed={duplicateKeepChoices[item.id] === index} disabled={isResolvingDuplicateReviews} onClick={() => { setDuplicateKeepChoices((current) => ({ ...current, [item.id]: index })); setSelectedDuplicateReviewIds((current) => current.includes(item.id) ? current : [...current, item.id]); }} className={`flex w-full items-start gap-2 rounded-md p-1 text-left ${duplicateKeepChoices[item.id] === index ? "bg-blue-50" : "hover:bg-slate-50"}`}>
+                                <span className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded border ${duplicateKeepChoices[item.id] === index ? "border-blue-700 bg-blue-700 text-white" : "border-slate-300 bg-white"}`}>{duplicateKeepChoices[item.id] === index && <Check className="size-3" aria-hidden="true" />}</span>
+                                <span><span className="block font-semibold text-slate-900">Use incoming row {index + 1} · {candidate.name || "Name not provided"}</span><span className="mt-1 block font-normal text-slate-600">{candidate.phone}{candidate.city && candidate.city !== "-" ? ` · ${candidate.city}` : ""}{candidate.disease && candidate.disease !== "-" ? ` · ${candidate.disease}` : ""}</span></span>
+                              </button>
                             </span>
                           )) : <span className="block font-semibold text-slate-900">Incoming duplicate: {item.incoming_name || "Name not provided"}</span>}
                           <span className="mt-1 block">Same phone · Not added or assigned</span>
@@ -3734,17 +3755,17 @@ export function LeadsTable({
                     {assignableEmployees.map((employee) => <SelectItem key={employee.id} value={employee.name}>{employee.name}{employee.role !== "employee" ? ` · ${employee.role}` : ""}</SelectItem>)}
                   </SelectContent>
                 </Select>
-                <Button type="button" disabled={!selectedDuplicateReviewIds.length || isResolvingDuplicateReviews} onClick={() => void keepSelectedDuplicateChoices()}>
-                  {isResolvingDuplicateReviews && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}Save chosen details
+                <Button type="button" disabled={!selectedVisibleDuplicateReviewIds.length || isResolvingDuplicateReviews} onClick={() => void keepSelectedDuplicateChoices()}>
+                  {isResolvingDuplicateReviews && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}Save choices
                 </Button>
-                <Button type="button" disabled={!selectedDuplicateReviewIds.length || !duplicateReviewTarget || isResolvingDuplicateReviews} onClick={() => void resolveSelectedDuplicateReviews("assign")}>
+                <Button type="button" disabled={!selectedVisibleDuplicateReviewIds.length || !duplicateReviewTarget || isResolvingDuplicateReviews} onClick={() => void resolveSelectedDuplicateReviews("assign")}>
                   {isResolvingDuplicateReviews && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}{duplicateReviewAsFresh ? "Send as Fresh" : "Share with employee"}
                 </Button>
-                <Button type="button" variant="outline" disabled={!selectedDuplicateReviewIds.length || isResolvingDuplicateReviews || selectedDuplicateReviewIds.some((id) => {
+                <Button type="button" variant="outline" disabled={!selectedVisibleDuplicateReviewIds.length || isResolvingDuplicateReviews || selectedVisibleDuplicateReviewIds.some((id) => {
                   const item = duplicateReviewItems.find((candidate) => candidate.id === id);
                   return !item?.lead.assigned_to?.trim() || ["-", "unassigned"].includes(item.lead.assigned_to.trim().toLowerCase());
                 })} onClick={() => void resolveSelectedDuplicateReviews("keep")}>Keep with current owner</Button>
-                <Button type="button" variant="destructive" disabled={!selectedDuplicateReviewIds.length || isResolvingDuplicateReviews} onClick={() => void resolveSelectedDuplicateReviews("delete")}>
+                <Button type="button" variant="destructive" disabled={!selectedVisibleDuplicateReviewIds.length || isResolvingDuplicateReviews} onClick={() => void resolveSelectedDuplicateReviews("delete")}>
                   {isResolvingDuplicateReviews && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}Delete selected
                 </Button>
               </div>
