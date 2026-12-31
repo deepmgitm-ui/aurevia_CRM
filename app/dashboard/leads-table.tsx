@@ -73,6 +73,7 @@ import {
 } from "@/lib/appointments";
 import { seedMasterData, type MasterDataSnapshot } from "@/lib/master-data";
 import { LEAD_STATUS_OPTIONS, canonicalLeadStatus, leadStatusLabel } from "@/lib/lead-status";
+import { leadSourceBadgeClass } from "@/lib/lead-source";
 import { getMasterData } from "@/app/actions/master-data";
 import { downloadLeadJsonBackup } from "@/lib/lead-json-backup";
 import { Button } from "@/components/ui/button";
@@ -205,12 +206,6 @@ function TransferDispositionChoices({
 
 // Common lead sources offered by the editable Source field. The lead's current
 // value is always merged in, so custom sources stay selectable.
-
-function sourceBadgeClass(source: string): string {
-  if (source.toLowerCase().includes("meta")) return "border-blue-200 bg-blue-50 text-blue-700";
-  if (source.toLowerCase().includes("excel") || source.toLowerCase().includes("csv")) return "border-blue-200 bg-blue-50 text-blue-700";
-  return "border-slate-200 bg-slate-100 text-slate-600";
-}
 
 type DateFilterField = NonNullable<LeadListFilters["dateField"]>;
 
@@ -488,7 +483,7 @@ export function LeadsTable({
   const isManager = role === "manager";
   const canBulkUpload = isAdmin || isManager;
   const canDelete = isAdmin || isManager;
-  const canSeeSource = isAdmin || isManager;
+  const canSeeSource = true;
   const canEditCore = isAdmin || isManager;
   const canAssign = isAdmin || isManager;
   const [leads, setLeads] = useState(() => {
@@ -2304,7 +2299,7 @@ export function LeadsTable({
     // Patient details are editable for employees; only source and assignment
     // remain server-side protected for their role.
     const payload = canEditCore
-      ? { id: editingLead.id, ...editForm, expectedUpdatedAt: editingLead.updated_at, assigned_to: assignmentChanged ? editForm.assigned_to : undefined, status: statusChanged ? editForm.status : undefined, transfer_as_fresh: transferAsFresh }
+      ? { id: editingLead.id, ...editForm, source: role === "admin" ? editForm.source : undefined, expectedUpdatedAt: editingLead.updated_at, assigned_to: assignmentChanged ? editForm.assigned_to : undefined, status: statusChanged ? editForm.status : undefined, transfer_as_fresh: transferAsFresh }
       : {
           id: editingLead.id,
           expectedUpdatedAt: editingLead.updated_at,
@@ -2840,7 +2835,7 @@ export function LeadsTable({
                 <TableRow key={lead.id} aria-busy={savingLeadIds.has(lead.id) || (isSavingQuickNote && quickNoteLead?.id === lead.id)} data-crm-saved={lastSavedLead?.id === lead.id ? "" : undefined} className={lead.id === initialFocusedLead?.id ? "bg-blue-50 ring-1 ring-inset ring-blue-200" : assignmentBatchRowClass(lead.assignment_batch_id) || (isNew ? "bg-blue-50/50" : undefined)}>
                   <TableCell className="py-3 font-mono text-xs tabular-nums text-slate-500">{lead.lead_sequence_id == null ? "—" : `#${lead.lead_sequence_id.toLocaleString("en-IN")}`}</TableCell>
                   {canDelete && <TableCell className="w-10 py-3"><input type="checkbox" aria-label={`Select ${lead.name}`} checked={selectedLeads.includes(lead.id)} onChange={(event) => toggleLeadSelection(lead.id, event.target.checked)} /></TableCell>}
-                  <TableCell className="w-[250px] max-w-[250px] py-3"><div className="flex items-center gap-1.5"><button type="button" className="min-w-0 flex-1 truncate text-left font-semibold text-slate-900 hover:underline" onClick={() => handleViewLead(lead)}>{lead.name}</button>{lastSavedLead?.id === lead.id && <span aria-hidden="true" className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-900"><Check className="size-3" />{lastSavedLead.label}</span>}<button type="button" aria-label={`Edit ${lead.name}`} title="Edit lead" className="shrink-0 crm-press rounded-md p-1 text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-blue-700" onClick={() => handleEditLead(lead)}><Pencil className="size-3.5" aria-hidden="true" /></button></div><Badge className={`mt-1 w-fit rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusBadgeClass}`}>{workflowLabel === "New" || workflowLabel === "Fresh" || workflowLabel === "Follow-up" ? workflowLabel : leadStatusLabel(leadStatus)}</Badge>{originalSourceStatus && <p className="mt-1 max-w-full break-words whitespace-normal text-[11px] text-slate-500">Source status: {leadStatusLabel(originalSourceStatus)}</p>}{lead.had_previous_assignment && <Badge className="ml-1 mt-1 w-fit rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[10px] font-medium text-violet-700">Previous history</Badge>}<p className="max-w-full break-words whitespace-normal text-xs text-muted-foreground">{lead.email}</p>{canSeeSource && <Badge className={`mt-1 ${sourceBadgeClass(lead.source)}`}>{lead.source}</Badge>}</TableCell>
+                  <TableCell className="w-[250px] max-w-[250px] py-3"><div className="flex items-center gap-1.5"><button type="button" className="min-w-0 flex-1 truncate text-left font-semibold text-slate-900 hover:underline" onClick={() => handleViewLead(lead)}>{lead.name}</button>{lastSavedLead?.id === lead.id && <span aria-hidden="true" className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-900"><Check className="size-3" />{lastSavedLead.label}</span>}<button type="button" aria-label={`Edit ${lead.name}`} title="Edit lead" className="shrink-0 crm-press rounded-md p-1 text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-blue-700" onClick={() => handleEditLead(lead)}><Pencil className="size-3.5" aria-hidden="true" /></button></div><Badge className={`mt-1 w-fit rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusBadgeClass}`}>{workflowLabel === "New" || workflowLabel === "Fresh" || workflowLabel === "Follow-up" ? workflowLabel : leadStatusLabel(leadStatus)}</Badge>{originalSourceStatus && <p className="mt-1 max-w-full break-words whitespace-normal text-[11px] text-slate-500">Source status: {leadStatusLabel(originalSourceStatus)}</p>}{lead.had_previous_assignment && <Badge className="ml-1 mt-1 w-fit rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[10px] font-medium text-violet-700">Previous history</Badge>}<p className="max-w-full break-words whitespace-normal text-xs text-muted-foreground">{lead.email}</p>{canSeeSource && <Badge className={`mt-1 border font-semibold ${leadSourceBadgeClass(lead.source)}`}>{lead.source || "Unknown source"}</Badge>}</TableCell>
                   <TableCell className="min-w-[130px]">
                     <span className="font-medium tabular-nums">
                       <PhonePreview value={lead.phone} className="text-sm text-slate-700" />
@@ -3945,12 +3940,12 @@ export function LeadsTable({
               </Select>
             </div>
             {canEditCore && editForm.assigned_to && editForm.assigned_to !== (editingLead?.assigned_to && editingLead.assigned_to !== "-" ? editingLead.assigned_to : "") && <div className="sm:col-span-2"><TransferDispositionChoices value={editTransferAsFresh ? "fresh" : "keep"} onChange={(value) => setEditTransferAsFresh(value === "fresh")} disabled={isSavingEdit} idPrefix="edit-transfer-disposition" /></div>}
-            <div className="space-y-1"><Label htmlFor="full-edit-source">Source</Label>
+            {role === "admin" && <div className="space-y-1"><Label htmlFor="full-edit-source">Source</Label>
               <Select value={editForm.source || "Manual"} onValueChange={(value) => setEditForm((current) => ({ ...current, source: String(value ?? "") }))}>
-                <SelectTrigger id="full-edit-source" disabled={!canEditCore}><SelectValue /></SelectTrigger>
+                <SelectTrigger id="full-edit-source"><SelectValue /></SelectTrigger>
                 <SelectContent className="max-h-72 overflow-y-auto">{[...new Set([...masterSourceOptions, editForm.source].filter(Boolean))].map((source) => <SelectItem key={source} value={source}>{source}</SelectItem>)}</SelectContent>
               </Select>
-            </div>
+            </div>}
             <div className="space-y-1"><Label htmlFor="full-edit-status">Status</Label>
               <Select value={canonicalLeadStatus(editForm.status)} onValueChange={(value) => setEditForm((current) => ({ ...current, status: String(value ?? "") }))}>
                 <SelectTrigger id="full-edit-status"><SelectValue /></SelectTrigger>

@@ -3901,8 +3901,7 @@ export async function updateLeadDetails(
   if (input.assigned_to !== undefined) updates.assigned_to = input.assigned_to.trim() || "-";
   if (input.lead_date !== undefined) updates.lead_date = input.lead_date.trim() || "-";
   if (input.follow_up_date !== undefined) updates.follow_up_date = input.follow_up_date.trim() || "-";
-  // Source tracking: admins/managers can correct where a lead actually came
-  // from (the DB trigger blocks employees from touching this core field).
+  // Source changes are admin-only and are checked again by the RPC and DB trigger.
   if (input.source !== undefined) updates.source = input.source.trim() || "Manual";
 
   if (Object.keys(updates).length === 0) {
@@ -3939,9 +3938,11 @@ export async function updateLeadDetails(
       .select("role")
       .eq("id", user.id)
       .single();
+    if (input.source !== undefined && viewerProfile?.role !== "admin") {
+      return { success: false, error: "Only admins can update lead sources." };
+    }
     if (viewerProfile?.role === "employee") {
       delete updates.assigned_to;
-      delete updates.source;
       if (Object.keys(updates).length === 0) {
         return { success: false, error: "No editable lead details were provided." };
       }

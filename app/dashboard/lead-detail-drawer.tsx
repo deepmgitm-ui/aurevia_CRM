@@ -33,6 +33,7 @@ import { toast } from "@/components/ui/toast";
 import { CALL_OUTCOMES } from "@/lib/calls";
 import { relativeLeadAge } from "./lead-filters";
 import { LEAD_STATUS_OPTIONS, canonicalLeadStatus, leadStatusLabel } from "@/lib/lead-status";
+import { leadSourceBadgeClass } from "@/lib/lead-source";
 import { appointmentForStatus, normaliseAppointmentDate } from "@/lib/appointments";
 import { AddRepeatVisit } from "./calendar/add-repeat-visit";
 import { AppointmentDatePicker } from "./calendar/appointment-date-picker";
@@ -601,7 +602,7 @@ export function LeadDetailDrawer({
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   {/* City is an editable input above, so only the
                       read-only facts are repeated here. */}
-                  <p className="rounded-lg bg-slate-50 px-2.5 py-2 text-slate-600">Source: {lead.source}</p>
+                  <p className="flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2 text-slate-600"><span>Source:</span><span className={`inline-flex rounded-full border px-2 py-0.5 font-semibold ${leadSourceBadgeClass(lead.source)}`}>{lead.source || "Unknown source"}</span></p>
                   <p className="rounded-lg bg-slate-50 px-2.5 py-2 text-slate-600">Agent: {lead.assigned_to}</p>
                   {/* Same helper as the leads table, so both always agree. */}
                   <p className="col-span-2 rounded-lg bg-slate-50 px-2.5 py-2 text-slate-600">
