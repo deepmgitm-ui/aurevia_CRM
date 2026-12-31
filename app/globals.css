@@ -12,9 +12,18 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes new-year-arrive {
-  from { transform: translate3d(-50%, -8px, 0) scale(0.96); opacity: 0; }
-  to { transform: translate3d(-50%, 0, 0) scale(1); opacity: 1; }
+@keyframes new-year-intro-life {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes new-year-card-enter {
+  0% { transform: scale(0.84) translateY(1rem); }
+  18% { transform: scale(1.03) translateY(0); }
+  30%, 82% { transform: scale(1) translateY(0); }
+  100% { transform: scale(0.98) translateY(-0.4rem); }
 }
 
 @keyframes new-year-firework-bloom {
@@ -24,67 +33,63 @@
   100% { transform: translate(-50%, -50%) scale(1.48) rotate(14deg); opacity: 0; }
 }
 
-.new-year-greeting {
+.new-year-intro {
   position: fixed;
-  z-index: 55;
-  top: 0.9rem;
-  left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  transform: translateX(-50%);
-  border: 1px solid rgb(223 190 115 / 80%);
-  border-radius: 999px;
-  background: linear-gradient(120deg, #0b382c 0%, #145542 55%, #0a3429 100%);
-  padding: 0.48rem 0.55rem 0.48rem 0.6rem;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgb(3 24 18 / 22%), transparent 62%);
+  animation: new-year-intro-life 2.8s ease-out both;
+}
+
+.new-year-intro-card {
+  position: relative;
+  width: min(42rem, calc(100vw - 2rem));
+  overflow: hidden;
+  border: 1px solid rgb(232 198 121 / 88%);
+  border-radius: 1.35rem;
+  background:
+    radial-gradient(ellipse at 50% -20%, rgb(232 198 121 / 25%), transparent 65%),
+    linear-gradient(145deg, rgb(4 39 30 / 97%), rgb(13 79 57 / 96%));
+  padding: clamp(2.3rem, 7vw, 4.7rem) 1.25rem;
+  box-shadow: 0 26px 90px rgb(0 20 14 / 36%), inset 0 1px 0 rgb(255 255 255 / 22%);
+  text-align: center;
+  animation: new-year-card-enter 2.8s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.new-year-intro-year {
+  display: block;
+  color: #ead18e;
+  font-size: clamp(0.9rem, 2vw, 1.15rem);
+  font-weight: 700;
+  letter-spacing: 0.42em;
+  padding-left: 0.42em;
+}
+
+.new-year-intro h1 {
+  margin: 0.55rem 0 0;
   color: #fffdf6;
-  box-shadow: 0 9px 30px rgb(7 44 34 / 26%), inset 0 1px 0 rgb(255 255 255 / 16%);
-  font-size: 0.875rem;
-  white-space: nowrap;
-  animation: new-year-arrive 420ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
-}
-
-.new-year-mark {
-  display: grid;
-  width: 2.35rem;
-  height: 2.35rem;
-  place-items: center;
-  border: 1px solid rgb(242 217 159 / 70%);
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 25%, #fff6d7, #d5b363 78%);
-  color: #573c0a;
-  font-size: 1.15rem;
-}
-
-.new-year-year {
-  border: 1px solid rgb(245 221 166 / 80%);
-  border-radius: 0.45rem;
-  background: linear-gradient(145deg, #f8e8b8, #d7b564);
-  padding: 0.38rem 0.48rem;
-  color: #44330f;
-  font-size: 0.68rem;
+  font-size: clamp(2.2rem, 8vw, 5.25rem);
   font-weight: 750;
-  letter-spacing: 0.08em;
-  line-height: 1;
+  letter-spacing: -0.045em;
+  line-height: 1.04;
+  text-shadow: 0 5px 28px rgb(235 204 131 / 30%);
+  text-wrap: balance;
 }
 
-.new-year-title { color: #fffdf6; font-size: 0.98rem; font-weight: 680; line-height: 1.2; }
-
-.new-year-greeting button {
+.new-year-intro-rule {
   display: grid;
-  width: 2rem;
-  height: 2rem;
-  place-items: center;
-  border-radius: 999px;
-  color: #e5e9e2;
+  width: 6rem;
+  height: 1px;
+  margin: 1.25rem auto 0;
+  background: linear-gradient(90deg, transparent, #d9bb70, transparent);
 }
-
-.new-year-greeting button:hover { background: rgb(255 255 255 / 12%); }
-.new-year-greeting button:focus-visible { outline: 2px solid #f4d986; outline-offset: 2px; }
 
 .new-year-fireworks {
   position: fixed;
-  z-index: 50;
+  z-index: 49;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
@@ -99,9 +104,30 @@
   animation: new-year-firework-bloom 2.35s cubic-bezier(0.16, 0.75, 0.3, 1) both;
 }
 
+.new-year-motion-control {
+  position: fixed;
+  z-index: 55;
+  bottom: 1rem;
+  left: 1rem;
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border: 1px solid rgb(223 190 115 / 75%);
+  border-radius: 50%;
+  background: #0b382c;
+  color: #f8e8b8;
+  box-shadow: 0 4px 14px rgb(7 44 34 / 22%);
+}
+
+.new-year-motion-control:hover { background: #145542; }
+.new-year-motion-control:focus-visible { outline: 2px solid #d7b564; outline-offset: 3px; }
+
 @media (prefers-reduced-motion: reduce) {
   .new-year-fireworks { display: none; }
-  .new-year-greeting { animation: none; }
+  .new-year-intro { animation: none; }
+  .new-year-intro-card { animation: none; }
+  .new-year-motion-control { display: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
