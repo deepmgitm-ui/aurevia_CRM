@@ -28,6 +28,10 @@ export interface MetaCsvLead extends LeadWorkflowFields {
   lead_sequence_id: number | null;
   name: string | null;
   phone: string | null;
+  city: string | null;
+  disease: string | null;
+  remarks: string | null;
+  follow_up_date: string | null;
   created_at: string;
   meta_campaign_id: string | null;
   meta_campaign_name: string | null;
@@ -41,7 +45,7 @@ export function metaCsvCell(value: string | number | null | undefined): string {
 }
 
 const HEADERS = [
-  "Lead ID", "Name", "Phone", "Campaign", "Assigned To", "Current CRM Status", "Received At (IST)",
+  "Lead ID", "Name", "Phone", "City", "Treatment", "Campaign", "Assigned To", "Current CRM Status", "Follow-up Date", "Latest Note", "Received At (IST)",
 ];
 
 export function renderMetaDailyCsv(rows: MetaCsvLead[], now: Date): string {
@@ -53,9 +57,13 @@ export function renderMetaDailyCsv(rows: MetaCsvLead[], now: Date): string {
       row.lead_sequence_id,
       row.name,
       row.phone,
+      row.city,
+      row.disease,
       row.meta_campaign_name || row.meta_campaign_id || "Unmatched",
       row.assigned_to && row.assigned_to !== "-" ? row.assigned_to : "Unassigned",
       leadWorkflowLabel(row, now),
+      row.follow_up_date && row.follow_up_date !== "-" ? row.follow_up_date : "Not set",
+      row.remarks && row.remarks !== "-" ? row.remarks : "",
       Number.isFinite(received.getTime()) ? metaCsvToday(received) + " " + INDIA_TIME.format(received) : "",
     ].map(metaCsvCell).join(","));
   }

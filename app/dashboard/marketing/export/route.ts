@@ -21,14 +21,17 @@ export async function GET(request: Request) {
   const now = new Date();
   const today = metaCsvToday(now);
   const { searchParams } = new URL(request.url);
-  const date = searchParams.get("date") ?? today;
+  const singleDate = searchParams.get("date");
+  const dateFrom = searchParams.get("from") ?? singleDate ?? today;
+  const dateTo = searchParams.get("to") ?? singleDate ?? today;
   const campaignParam = searchParams.get("campaign");
   const campaign = metaCsvCampaign(campaignParam);
-  if (!isWorkDate(date) || date > today || (campaignParam !== null && campaign === null)) {
-    return new Response("Choose a valid past or current India date and campaign.", { status: 400, headers: noCache });
+  if (!isWorkDate(dateFrom) || !isWorkDate(dateTo) || dateFrom > dateTo || dateTo > today || (campaignParam !== null && campaign === null)) {
+    return new Response("Choose a valid past or current India date range and campaign.", { status: 400, headers: noCache });
   }
 
-  const window = assignmentDayWindow(date);
+  const rangeStart = assignmentDayWindow(dateFrom).from;
+  const rangeEnd = assignmentDayWindow(dateTo).to;
   const rows: MetaCsvLead[] = [];
   try {
     // Match Marketing's exact source and use the signed-in user's existing row permissions.
@@ -36,10 +39,10 @@ export async function GET(request: Request) {
     let lastId: string | undefined;
     while (true) {
       let query = supabase.from("leads")
-        .select("id,lead_sequence_id,name,phone,assigned_to,status,created_at,workflow_bucket,fresh_pending_since,assigned_fresh_since,meta_campaign_id,meta_campaign_name")
+        .select("id,lead_sequence_id,name,phone,city,disease,remarks,follow_up_date,assigned_to,status,created_at,workflow_bucket,fresh_pending_since,assigned_fresh_since,meta_campaign_id,meta_campaign_name")
         .eq("source", "Meta Ads")
-        .gte("created_at", window.from)
-        .lt("created_at", window.to);
+        .gte("created_at", rangeStart)
+        .lt("created_at", rangeEnd);
       if (campaign === "unmatched") query = query.is("meta_campaign_id", null);
       else if (campaign) query = query.eq("meta_campaign_id", campaign);
       if (lastId) query = query.gt("id", lastId);
@@ -57,7 +60,7 @@ export async function GET(request: Request) {
     headers: {
       ...noCache,
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="meta-leads-' + date + '.csv"',
+      "Content-Disposition": 'attachment; filename="meta-leads-' + dateFrom + '-to-' + dateTo + '.csv"',
     },
   });
 }
