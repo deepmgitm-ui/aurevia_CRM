@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { leadSourceBadgeClass } from "@/lib/lead-source";
+import { LeadSourceBadge } from "../lead-source-badge";
 import { leadsHref, type LeadListFilters } from "../lead-filters";
 
 export interface LeadSourceCount {
@@ -37,9 +37,7 @@ export function LeadsBySource({
               aria-current={filters.source === row.source ? "true" : undefined}
               className={`group rounded-xl border px-3 py-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${filters.source === row.source ? "border-blue-300 bg-blue-50/60 ring-1 ring-blue-200" : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"}`}
             >
-              <span className={`inline-flex max-w-full rounded-full border px-2 py-0.5 text-[11px] font-semibold ${leadSourceBadgeClass(row.source)}`}>
-                <span className="truncate">{row.label}</span>
-              </span>
+              <LeadSourceBadge source={row.label} compact />
               <span className="mt-2 block text-xl font-semibold tabular-nums text-slate-900">{row.count.toLocaleString()}</span>
               <span className="mt-0.5 block text-[11px] text-slate-500">View leads →</span>
             </Link>

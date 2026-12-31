@@ -118,7 +118,7 @@ export default async function LeadsPage({
         appointmentMonth={filters.appointmentMonth}
         filterParams={params}
       />}
-      {viewer && <LeadsBySource rows={sourceRows} filters={filters} />}
+      {viewer?.role === "admin" && <LeadsBySource rows={sourceRows} filters={filters} />}
       {viewer && params.openLead && !openLead && (
         <Alert severity="warning">This lead is unavailable or you do not have access.</Alert>
       )}
